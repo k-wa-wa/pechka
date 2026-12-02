@@ -63,9 +63,12 @@ export function Page({
   className,
 }: PageProps) {
   const scrollChrome = useOptionalScrollChrome();
+  const scrollChromeRef = useRef(scrollChrome);
+  scrollChromeRef.current = scrollChrome;
   const [localBarsHidden, setLocalBarsHidden] = useState(false);
   const toolbarRef = useRef<HTMLElement | null>(null);
   const scrollStateRef = useRef<AutoHideScrollState>(INITIAL_AUTO_HIDE_SCROLL_STATE);
+  const hidBySelfRef = useRef(false);
 
   const barsHidden = autoHideBars
     ? scrollChrome
@@ -76,6 +79,7 @@ export function Page({
   const setBarsHidden = useCallback(
     (nextHidden: boolean) => {
       if (!autoHideBars) return;
+      hidBySelfRef.current = nextHidden;
       if (scrollChrome) {
         scrollChrome.setBarsHidden(nextHidden);
       } else {
@@ -85,20 +89,37 @@ export function Page({
     [autoHideBars, scrollChrome],
   );
 
+  // 自分がバーを隠した状態でアンマウントされたときは Provider 側の表示状態を戻す
+  useEffect(() => {
+    return () => {
+      if (hidBySelfRef.current) {
+        hidBySelfRef.current = false;
+        scrollChromeRef.current?.setBarsHidden(false);
+      }
+    };
+  }, []);
+
   // 外部（ルート遷移等）でバーが再表示された際や autoHideBars 無効化時はスクロール追跡状態を同期する
   useEffect(() => {
     if (!autoHideBars) {
       scrollStateRef.current = INITIAL_AUTO_HIDE_SCROLL_STATE;
       setLocalBarsHidden(false);
+      if (hidBySelfRef.current) {
+        hidBySelfRef.current = false;
+        scrollChromeRef.current?.setBarsHidden(false);
+      }
       return;
     }
-    if (!barsHidden && scrollStateRef.current.hidden) {
-      scrollStateRef.current = {
-        ...scrollStateRef.current,
-        anchorTop: scrollStateRef.current.lastScrollTop,
-        direction: null,
-        hidden: false,
-      };
+    if (!barsHidden) {
+      hidBySelfRef.current = false;
+      if (scrollStateRef.current.hidden) {
+        scrollStateRef.current = {
+          ...scrollStateRef.current,
+          anchorTop: scrollStateRef.current.lastScrollTop,
+          direction: null,
+          hidden: false,
+        };
+      }
     }
   }, [autoHideBars, barsHidden]);
 

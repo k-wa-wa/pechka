@@ -339,4 +339,45 @@ describe("CockpitShell", () => {
     expect(mainToolbar?.getAttribute("data-hidden")).toBe("false");
     expect(tabbar?.getAttribute("data-hidden")).toBe("false");
   });
+
+  it("resets hidden bars when switching mobileTab overlays", () => {
+    const { container } = render(
+      <LanguageProvider>
+        <ToastProvider>
+          <CockpitShell initialChannels={CHANNELS}>
+            <Page title="Main View" autoHideBars>
+              <div>Scrollable Body</div>
+            </Page>
+          </CockpitShell>
+        </ToastProvider>
+      </LanguageProvider>,
+    );
+
+    const tabNav = screen.getByRole("navigation", { name: "タブ" });
+    const tabbar = container.querySelector(".nui-tabbar");
+
+    // 検索オーバーレイを開いて内部をスクロールし、バーを隠す
+    fireEvent.click(within(tabNav).getByRole("button", { name: "Search" }));
+    const overlayBody = container.querySelector(
+      ".pechka-cockpit-mobile-overlay .nui-page-body",
+    ) as HTMLElement;
+    const overlayToolbar = container.querySelector(".pechka-cockpit-mobile-overlay .nui-toolbar");
+
+    Object.defineProperty(overlayBody, "scrollHeight", { configurable: true, value: 1200 });
+    Object.defineProperty(overlayBody, "clientHeight", { configurable: true, value: 400 });
+    Object.defineProperty(overlayBody, "scrollTop", {
+      configurable: true,
+      writable: true,
+      value: 140,
+    });
+    fireEvent.scroll(overlayBody);
+    expect(overlayToolbar?.getAttribute("data-hidden")).toBe("true");
+    expect(tabbar?.getAttribute("data-hidden")).toBe("true");
+
+    // 別タブ（設定）へ切り替えると resetBars で復帰する
+    fireEvent.click(within(tabNav).getByRole("button", { name: "Settings" }));
+    const settingsToolbar = container.querySelector(".pechka-cockpit-mobile-overlay .nui-toolbar");
+    expect(settingsToolbar?.getAttribute("data-hidden")).toBe("false");
+    expect(tabbar?.getAttribute("data-hidden")).toBe("false");
+  });
 });

@@ -61,6 +61,29 @@ function ToastHarness() {
   );
 }
 
+function SwapHarness({ showMain, showAux }: { showMain: boolean; showAux: boolean }) {
+  return (
+    <ScrollChromeProvider>
+      {showAux ? (
+        <Page title="Aux">
+          <div>Aux</div>
+        </Page>
+      ) : null}
+      {showMain ? (
+        <Page title="Swappable" autoHideBars>
+          <div>Body</div>
+        </Page>
+      ) : null}
+      <TabBar
+        autoHide
+        items={[
+          { key: "home", label: "Home", icon: <span>H</span>, active: true, onSelect: vi.fn() },
+        ]}
+      />
+    </ScrollChromeProvider>
+  );
+}
+
 describe("@/ui components", () => {
   beforeEach(() => {
     navMocks.pathname = "/contents/vid001";
@@ -487,5 +510,83 @@ describe("@/ui components", () => {
     fireEvent.keyDown(innerBtn, { key: "Enter" });
     fireEvent.keyDown(innerBtn, { key: " " });
     expect(onRowClick).toHaveBeenCalledTimes(3);
+  });
+
+  it("hides Toolbar standalone without ScrollChromeProvider and restores bars on Toolbar or TabBar focus", () => {
+    const standalone = render(
+      <Page title="Standalone" autoHideBars start={<button type="button">Toolbar Action</button>}>
+        <div>Standalone Body</div>
+      </Page>,
+    );
+
+    const standaloneBody = standalone.container.querySelector(".nui-page-body") as HTMLElement;
+    const standaloneToolbar = standalone.container.querySelector(".nui-toolbar");
+    Object.defineProperty(standaloneBody, "scrollHeight", { configurable: true, value: 1000 });
+    Object.defineProperty(standaloneBody, "clientHeight", { configurable: true, value: 400 });
+    Object.defineProperty(standaloneBody, "scrollTop", {
+      configurable: true,
+      writable: true,
+      value: 140,
+    });
+    fireEvent.scroll(standaloneBody);
+    expect(standaloneToolbar?.getAttribute("data-hidden")).toBe("true");
+
+    // Toolbar 内へのフォーカスで戻る
+    fireEvent.focus(screen.getByRole("button", { name: "Toolbar Action" }));
+    expect(standaloneToolbar?.getAttribute("data-hidden")).toBe("false");
+    standalone.unmount();
+
+    // ScrollChromeProvider 配下では TabBar 内へのフォーカスでも戻る
+    const withProvider = render(
+      <ScrollChromeProvider>
+        <Page title="Main" autoHideBars>
+          <div>Body</div>
+        </Page>
+        <TabBar
+          autoHide
+          items={[
+            { key: "home", label: "Home", icon: <span>H</span>, active: true, onSelect: vi.fn() },
+          ]}
+        />
+      </ScrollChromeProvider>,
+    );
+    const body = withProvider.container.querySelector(".nui-page-body") as HTMLElement;
+    const toolbar = withProvider.container.querySelector(".nui-toolbar");
+    const tabbar = withProvider.container.querySelector(".nui-tabbar");
+
+    Object.defineProperty(body, "scrollHeight", { configurable: true, value: 1000 });
+    Object.defineProperty(body, "clientHeight", { configurable: true, value: 400 });
+    Object.defineProperty(body, "scrollTop", { configurable: true, writable: true, value: 140 });
+    fireEvent.scroll(body);
+    expect(toolbar?.getAttribute("data-hidden")).toBe("true");
+    expect(tabbar?.getAttribute("data-hidden")).toBe("true");
+
+    fireEvent.focus(screen.getByRole("button", { name: /Home/ }));
+    expect(toolbar?.getAttribute("data-hidden")).toBe("false");
+    expect(tabbar?.getAttribute("data-hidden")).toBe("false");
+  });
+
+  it("resets ScrollChrome barsHidden when the Page that hid them unmounts", () => {
+    const { container, rerender } = render(<SwapHarness showMain={true} showAux={true} />);
+    const mainBody = container.querySelectorAll(".nui-page-body")[1] as HTMLElement;
+    const tabbar = container.querySelector(".nui-tabbar");
+
+    Object.defineProperty(mainBody, "scrollHeight", { configurable: true, value: 1000 });
+    Object.defineProperty(mainBody, "clientHeight", { configurable: true, value: 400 });
+    Object.defineProperty(mainBody, "scrollTop", {
+      configurable: true,
+      writable: true,
+      value: 140,
+    });
+    fireEvent.scroll(mainBody);
+    expect(tabbar?.getAttribute("data-hidden")).toBe("true");
+
+    // 自分が隠していない別 Page（Aux）がアンマウントされても状態は維持される
+    rerender(<SwapHarness showMain={true} showAux={false} />);
+    expect(tabbar?.getAttribute("data-hidden")).toBe("true");
+
+    // バーを隠した Page 自身がアンマウントされると TabBar が復帰する
+    rerender(<SwapHarness showMain={false} showAux={false} />);
+    expect(tabbar?.getAttribute("data-hidden")).toBe("false");
   });
 });

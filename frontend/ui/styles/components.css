@@ -1041,6 +1041,16 @@ html[data-keyboard-open="true"] .nui-page-footer {
   cursor: pointer;
 }
 
+.nui-table-body .nui-table-row[data-clickable="true"]:focus-visible {
+  background: var(--accent-subtle);
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.nui-table-body .nui-table-row[data-clickable="true"]:focus-visible .nui-table-td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
 .nui-table-body .nui-table-row[data-clickable="true"]:active {
   background: var(--muted-emphasis);
 }
