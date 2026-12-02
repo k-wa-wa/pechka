@@ -108,21 +108,26 @@ export function ListItem({
     "data-selected": selected ? "true" : "false",
     "data-loading": loading ? "true" : "false",
     "aria-busy": loading || undefined,
-    role: "listitem",
   };
+  let content: ReactNode;
   if (to && !disabled) {
-    return (
+    content = (
       <Link href={to} onClick={onClick} {...props} aria-current={selected ? "page" : undefined}>
         {inner}
       </Link>
     );
-  }
-  if (onClick) {
-    return (
+  } else if (onClick) {
+    content = (
       <button type="button" onClick={onClick} disabled={disabled || loading} {...props}>
         {inner}
       </button>
     );
+  } else {
+    content = <div {...props}>{inner}</div>;
   }
-  return <div {...props}>{inner}</div>;
+  return (
+    <div role="listitem" className="nui-list-row">
+      {content}
+    </div>
+  );
 }

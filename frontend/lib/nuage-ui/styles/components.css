@@ -185,10 +185,6 @@
   gap: var(--space-2);
 }
 
-.nui-top-header-hamburger {
-  display: none;
-}
-
 .nui-top-header-drawer {
   position: fixed;
   top: var(--top-header-height);
@@ -222,9 +218,6 @@
 @media (max-width: 640px) {
   .nui-top-header-nav {
     display: none;
-  }
-  .nui-top-header-hamburger {
-    display: inline-flex;
   }
 }
 
@@ -372,6 +365,16 @@
 
 .nui-icon-button[aria-busy="true"]:disabled {
   opacity: 0.8;
+}
+
+.nui-icon-button.nui-top-header-hamburger {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .nui-icon-button.nui-top-header-hamburger {
+    display: inline-flex;
+  }
 }
 
 /* ---------- バッジ・チップ・カード ---------- */
@@ -526,7 +529,7 @@
   font-size: var(--text-md);
 }
 
-.nui-list-item + .nui-list-item {
+.nui-list-row + .nui-list-row {
   border-top: 1px solid var(--line);
 }
 

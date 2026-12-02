@@ -199,6 +199,7 @@ describe("@nuage/ui standard components", () => {
             <Toggle label="Enable" checked={false} onChange={onToggle} />
             <ListSection title="Items">
               <ListItem title="Item 1" to="/item/1" chevron />
+              <ListItem title="Action Item" onClick={vi.fn()} />
             </ListSection>
             <Table>
               <TableHead>
@@ -232,6 +233,9 @@ describe("@nuage/ui standard components", () => {
       </ToastProvider>,
     );
 
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "Item 1" }).getAttribute("href")).toBe("/item/1");
+    expect(screen.getByRole("button", { name: "Action Item" })).toBeTruthy();
     expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("65");
     expect(screen.getByRole("alert").textContent).toBe("Warning message");
     fireEvent.click(screen.getByRole("tab", { name: "Video" }));

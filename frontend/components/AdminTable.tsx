@@ -185,8 +185,11 @@ export default function AdminTable({
       );
     } catch (e) {
       const msg = e instanceof Error ? e.message : t("admin.table.archiveError");
-      setArchiveError(msg);
-      showToast?.(msg, "warn");
+      if (showToast) {
+        showToast(msg, "warn");
+      } else {
+        setArchiveError(msg);
+      }
       setConfirmTarget(null);
     } finally {
       setArchivingId(null);
@@ -330,7 +333,10 @@ export default function AdminTable({
                     size="sm"
                     disabled={archivingId === content.id}
                     loading={archivingId === content.id}
-                    onClick={() => setConfirmTarget(content)}
+                    onClick={() => {
+                      setArchiveError(null);
+                      setConfirmTarget(content);
+                    }}
                   >
                     {content.archived_at
                       ? t("admin.table.btnUnarchive")

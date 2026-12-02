@@ -410,4 +410,125 @@ describe("AdminTable", () => {
     expect(screen.getByRole("dialog", { name: "Edit Content" })).toBeDefined();
     expect(screen.getByDisplayValue("Null Tags Content")).toBeDefined();
   });
+
+  it("does not call archiveContent when Cancel is clicked in confirmation modal", () => {
+    const archiveSpy = vi.spyOn(api, "archiveContent");
+    const readyItem = {
+      ...ADMIN_CONTENTS[1],
+      id: "r-cancel",
+      status: "ready" as const,
+      archived_at: null,
+    };
+
+    render(
+      <LanguageProvider>
+        <ToastProvider>
+          <AdminTable initialContents={[readyItem]} channels={CHANNELS} />
+        </ToastProvider>
+      </LanguageProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+    expect(screen.getByRole("dialog", { name: "Archive" })).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog", { name: "Archive" })).toBeNull();
+    expect(archiveSpy).not.toHaveBeenCalled();
+  });
+
+  it("shows toast only (without duplicate Alert) on archive failure inside ToastProvider, and shows Alert outside ToastProvider without window.alert", async () => {
+    const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => {});
+    vi.spyOn(api, "archiveContent").mockRejectedValue(new Error("Archive failed on server"));
+    const readyItem = {
+      ...ADMIN_CONTENTS[1],
+      id: "r-fail",
+      status: "ready" as const,
+      archived_at: null,
+    };
+
+    const { unmount } = render(
+      <LanguageProvider>
+        <ToastProvider>
+          <AdminTable initialContents={[readyItem]} channels={CHANNELS} />
+        </ToastProvider>
+      </LanguageProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Confirm Archive" }));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(alertSpy).not.toHaveBeenCalled();
+    expect(screen.getByText("Archive failed on server")).toBeDefined();
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    unmount();
+
+    render(
+      <LanguageProvider>
+        <AdminTable initialContents={[readyItem]} channels={CHANNELS} />
+      </LanguageProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Confirm Archive" }));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(alertSpy).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toBe("Archive failed on server");
+  });
+
+  it("prevents closing confirmation modal via Escape, backdrop click, or close button while archiving", async () => {
+    let resolveArchive: ((value: (typeof ADMIN_CONTENTS)[1]) => void) | undefined;
+    vi.spyOn(api, "archiveContent").mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveArchive = resolve;
+        }),
+    );
+
+    const readyItem = {
+      ...ADMIN_CONTENTS[1],
+      id: "r-pending",
+      status: "ready" as const,
+      archived_at: null,
+    };
+
+    render(
+      <LanguageProvider>
+        <ToastProvider>
+          <AdminTable initialContents={[readyItem]} channels={CHANNELS} />
+        </ToastProvider>
+      </LanguageProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm Archive" }));
+
+    expect(screen.getByRole("dialog", { name: "Archive" })).toBeDefined();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.click(document.querySelector(".nui-modal-backdrop")!);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+    expect(screen.getByRole("dialog", { name: "Archive" })).toBeDefined();
+
+    await act(async () => {
+      resolveArchive?.({
+        ...readyItem,
+        archived_at: "2025-01-01T00:01:00Z",
+        updated_at: "2025-01-01T00:01:00Z",
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(screen.queryByRole("dialog", { name: "Archive" })).toBeNull();
+  });
 });
