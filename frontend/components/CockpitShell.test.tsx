@@ -1,12 +1,31 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "@/lib/api";
 import { LanguageProvider } from "@/lib/i18n/LanguageContext";
 import { ADMIN_CONTENTS, CHANNELS } from "@/mocks/fixtures";
 import { ToastProvider } from "@/ui";
 import CockpitShell from "./CockpitShell";
 import EditModal from "./EditModal";
+
+const navMocks = vi.hoisted(() => ({
+  pathname: "/",
+  push: vi.fn(),
+  replace: vi.fn(),
+  prefetch: vi.fn(),
+  back: vi.fn(),
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    push: navMocks.push,
+    replace: navMocks.replace,
+    prefetch: navMocks.prefetch,
+    back: navMocks.back,
+  }),
+  usePathname: () => navMocks.pathname,
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 function EditWithShellHarness() {
   const [editing, setEditing] = useState(true);
@@ -47,6 +66,12 @@ function SearchFirstHarness({ onEditClose }: { onEditClose: () => void }) {
 }
 
 describe("CockpitShell", () => {
+  beforeEach(() => {
+    navMocks.pathname = "/";
+    navMocks.push.mockReset();
+    navMocks.back.mockReset();
+  });
+
   it("renders sidebar brand, channels, and main content", () => {
     render(
       <LanguageProvider>
@@ -139,5 +164,127 @@ describe("CockpitShell", () => {
     expect(screen.queryByRole("dialog", { name: "Search" })).toBeNull();
     expect(onEditClose).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog", { name: "Edit Content" })).toBeDefined();
+  });
+
+  it("shows mobile TabBar only on top-level routes (/ and /admin) and hides it on sub-routes", () => {
+    const { rerender } = render(
+      <LanguageProvider>
+        <ToastProvider>
+          <CockpitShell initialChannels={CHANNELS}>
+            <div>Body</div>
+          </CockpitShell>
+        </ToastProvider>
+      </LanguageProvider>,
+    );
+
+    expect(screen.getByRole("navigation", { name: "タブ" })).toBeDefined();
+
+    navMocks.pathname = "/admin";
+    rerender(
+      <LanguageProvider>
+        <ToastProvider>
+          <CockpitShell initialChannels={CHANNELS}>
+            <div>Admin</div>
+          </CockpitShell>
+        </ToastProvider>
+      </LanguageProvider>,
+    );
+    expect(screen.getByRole("navigation", { name: "タブ" })).toBeDefined();
+
+    navMocks.pathname = "/channels/bluray";
+    rerender(
+      <LanguageProvider>
+        <ToastProvider>
+          <CockpitShell initialChannels={CHANNELS}>
+            <div>Channel</div>
+          </CockpitShell>
+        </ToastProvider>
+      </LanguageProvider>,
+    );
+    expect(screen.queryByRole("navigation", { name: "タブ" })).toBeNull();
+
+    navMocks.pathname = "/contents/vid001";
+    rerender(
+      <LanguageProvider>
+        <ToastProvider>
+          <CockpitShell initialChannels={CHANNELS}>
+            <div>Content</div>
+          </CockpitShell>
+        </ToastProvider>
+      </LanguageProvider>,
+    );
+    expect(screen.queryByRole("navigation", { name: "タブ" })).toBeNull();
+  });
+
+  it("opens mobile search/settings overlays from TabBar and closes them on route change", async () => {
+    const originalFetch = global.fetch;
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => [
+        {
+          short_id: "vid001",
+          title: "Search Hit Video",
+          description: "",
+          content_type: "video",
+          channel_id: "bluray",
+          channel_name: "Blu-ray",
+          tags: [],
+          status: "ready",
+        },
+      ],
+    }) as typeof fetch;
+
+    try {
+      const { rerender } = render(
+        <LanguageProvider>
+          <ToastProvider>
+            <CockpitShell initialChannels={CHANNELS}>
+              <div>Body</div>
+            </CockpitShell>
+          </ToastProvider>
+        </LanguageProvider>,
+      );
+
+      const tabNav = screen.getByRole("navigation", { name: "タブ" });
+      fireEvent.click(within(tabNav).getByRole("button", { name: "Settings" }));
+      expect(screen.getByText("Language")).toBeDefined();
+
+      fireEvent.click(within(tabNav).getByRole("button", { name: "Search" }));
+      const searchInput = screen.getByPlaceholderText("Search contents...");
+      expect(searchInput).toBeDefined();
+      expect(screen.queryByText("Language")).toBeNull();
+
+      // Search result selection closes the mobile search overlay
+      vi.useFakeTimers();
+      fireEvent.change(searchInput, { target: { value: "Hit" } });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(300);
+        await Promise.resolve();
+      });
+      vi.useRealTimers();
+
+      const hitLink = screen.getByRole("link", { name: /Search Hit Video/ });
+      fireEvent.click(hitLink);
+      expect(screen.queryByPlaceholderText("Search contents...")).toBeNull();
+
+      // Re-open settings overlay and verify route change closes it
+      fireEvent.click(within(tabNav).getByRole("button", { name: "Settings" }));
+      expect(screen.getByText("Language")).toBeDefined();
+
+      navMocks.pathname = "/contents/vid001";
+      rerender(
+        <LanguageProvider>
+          <ToastProvider>
+            <CockpitShell initialChannels={CHANNELS}>
+              <div>Content</div>
+            </CockpitShell>
+          </ToastProvider>
+        </LanguageProvider>,
+      );
+      expect(screen.queryByText("Language")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+      global.fetch = originalFetch;
+    }
   });
 });

@@ -41,12 +41,14 @@ export default function VideoPlayer({ variants, shortId, hasSubtitles }: Props) 
     setSelectedVariant(variantType);
   };
 
+  // Find available quality variants (exclude master for manual selection) and sort by quality (best to worst)
   const QUALITY_ORDER = ["1080p", "720p", "480p", "audio", "original"];
   const qualityVariants = variants
     .filter((v) => QUALITY_ORDER.includes(v.variant_type))
     .sort((a, b) => QUALITY_ORDER.indexOf(a.variant_type) - QUALITY_ORDER.indexOf(b.variant_type));
   const masterVariant = variants.find((v) => v.variant_type === "master");
 
+  // Get currently selected variant object
   const currentVariant =
     selectedVariant === "master"
       ? masterVariant
@@ -58,12 +60,17 @@ export default function VideoPlayer({ variants, shortId, hasSubtitles }: Props) 
     const video = videoRef.current;
     const src = `/${currentVariant.hls_key}`;
 
+    // Retrieve and reset the captured playback state
     const { currentTime: prevTime, paused: prevPaused } = lastPlaybackState.current;
     lastPlaybackState.current = { currentTime: 0, paused: true };
 
     let destroyed = false;
     let onLoadedMetadata: (() => void) | null = null;
 
+    // hls.js の attachMedia() が video 要素にMediaSourceをアタッチする際、
+    // 既に存在する <track> のcue読み込み状態を壊す(readyState はLOADEDになるがcuesが0件になる)
+    // ことがある。MANIFEST_PARSED時点ではまだ早すぎて直らなかったため、実際に再生が始まった
+    // (playing イベント)タイミングで key を変更し、Reactに<track>要素を作り直させる。
     function reloadTrack() {
       setTrackReloadKey((k) => k + 1);
     }
@@ -94,10 +101,13 @@ export default function VideoPlayer({ variants, shortId, hasSubtitles }: Props) 
         });
         hls.on(Hls.Events.MANIFEST_PARSED, () => {
           if (!prevPaused) {
-            video.play().catch(() => {});
+            video.play().catch(() => {
+              // autoplay blocked — ignore
+            });
           }
         });
       } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
+        // Safari native HLS
         video.src = src;
         onLoadedMetadata = () => {
           if (prevTime > 0) {

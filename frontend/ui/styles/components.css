@@ -634,6 +634,10 @@ html[data-keyboard-open="true"] .nui-page-footer {
   color: var(--muted);
 }
 
+.nui-list-row + .nui-list-row {
+  border-top: 1px solid var(--line);
+}
+
 .nui-list-item {
   display: flex;
   align-items: center;
@@ -643,10 +647,6 @@ html[data-keyboard-open="true"] .nui-page-footer {
   padding: var(--space-2) var(--space-3);
   text-align: left;
   font-size: var(--text-md);
-}
-
-.nui-list-item + .nui-list-item {
-  border-top: 1px solid var(--line);
 }
 
 .nui-list-item.nui-pressable:active:not(:disabled) {

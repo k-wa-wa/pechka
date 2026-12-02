@@ -14,7 +14,7 @@ interface BackButtonProps {
 /** 積まれた画面や下層画面の左上に置く「戻る」。履歴も fallbackHref も無いときは出さない。 */
 export function BackButton({ label = "戻る", fallbackHref, onClick }: BackButtonProps) {
   const router = useRouter();
-  const { canGoBack } = useNavigationHistory();
+  const { canGoBack, markBackNavigation } = useNavigationHistory();
 
   if (!onClick && !canGoBack && !fallbackHref) {
     return null;
@@ -26,6 +26,7 @@ export function BackButton({ label = "戻る", fallbackHref, onClick }: BackButt
       return;
     }
     if (canGoBack) {
+      markBackNavigation();
       router.back();
       return;
     }

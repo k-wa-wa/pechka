@@ -28,6 +28,7 @@ function isSafeHref(href: string): boolean {
 
 function renderInlineMarkdown(text: string): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];
+  // Match inline code `...`, links [text](url), bold **...**, italic *...*
   const tokenRegex = /(`[^`]+`)|(\[[^\]]+\]\([^)]+\))|(\*\*[^*]+\*\*)|(\*[^*]+\*)/g;
   let lastIndex = 0;
   let key = 0;
@@ -126,11 +127,13 @@ function MarkdownBody({ markdown }: { markdown: string }) {
   while (i < lines.length) {
     const line = lines[i];
 
+    // Blank line
     if (line.trim() === "") {
       i++;
       continue;
     }
 
+    // Fenced code block
     if (line.trim().startsWith("```")) {
       const lang = line.trim().slice(3).trim();
       const codeLines: string[] = [];
@@ -139,11 +142,12 @@ function MarkdownBody({ markdown }: { markdown: string }) {
         codeLines.push(lines[i]);
         i++;
       }
-      if (i < lines.length) i++;
+      if (i < lines.length) i++; // skip closing ```
       elements.push(<CodeBlock key={`block-${key++}`} lang={lang} code={codeLines.join("\n")} />);
       continue;
     }
 
+    // Horizontal rule
     if (/^(-{3,}|\*{3,}|_{3,})$/.test(line.trim())) {
       elements.push(
         <hr
@@ -155,6 +159,7 @@ function MarkdownBody({ markdown }: { markdown: string }) {
       continue;
     }
 
+    // Heading
     const headingMatch = line.match(/^(#{1,6})\s+(.*)$/);
     if (headingMatch) {
       const level = headingMatch[1].length;
@@ -182,6 +187,7 @@ function MarkdownBody({ markdown }: { markdown: string }) {
       continue;
     }
 
+    // Table
     if (
       line.includes("|") &&
       i + 1 < lines.length &&
@@ -196,7 +202,7 @@ function MarkdownBody({ markdown }: { markdown: string }) {
           .map((cell) => cell.trim());
 
       const headers = parseRow(line);
-      i += 2;
+      i += 2; // skip header and separator
       const rows: string[][] = [];
       while (i < lines.length && lines[i].includes("|") && lines[i].trim() !== "") {
         rows.push(parseRow(lines[i]));
@@ -247,6 +253,7 @@ function MarkdownBody({ markdown }: { markdown: string }) {
       continue;
     }
 
+    // Blockquote
     if (line.trim().startsWith(">")) {
       const quoteLines: string[] = [];
       while (i < lines.length && lines[i].trim().startsWith(">")) {
@@ -271,6 +278,7 @@ function MarkdownBody({ markdown }: { markdown: string }) {
       continue;
     }
 
+    // Unordered list
     if (/^\s*[-*]\s+/.test(line)) {
       const items: string[] = [];
       while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
@@ -297,6 +305,7 @@ function MarkdownBody({ markdown }: { markdown: string }) {
       continue;
     }
 
+    // Ordered list
     if (/^\s*\d+\.\s+/.test(line)) {
       const items: string[] = [];
       while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
@@ -323,6 +332,7 @@ function MarkdownBody({ markdown }: { markdown: string }) {
       continue;
     }
 
+    // Paragraph
     const paraLines: string[] = [];
     while (
       i < lines.length &&
@@ -410,6 +420,7 @@ export default function DocumentViewer({
 
   return (
     <div className="pechka-doc-frame">
+      {/* Body */}
       {viewerKind === "pdf" && resourceUrl ? (
         <iframe
           src={`${resourceUrl}#toolbar=0&navpanes=0`}

@@ -61,7 +61,7 @@ interface ListItemProps {
   className?: string;
 }
 
-/** リストの 1 行である。href/to か onClick があれば押せる行になる。 */
+/** リストの 1 行である。role="listitem" で包み、中の link/button の支援技術上のロールを保持する。 */
 export function ListItem({
   title,
   subtitle,
@@ -108,28 +108,46 @@ export function ListItem({
     </>
   );
   const interactive = Boolean((dest || onClick) && !disabled);
-  const props = {
+  const itemProps = {
     className: `nui-list-item ${interactive ? "nui-pressable" : ""} ${className ?? ""}`.trim(),
     "data-emphasized": emphasized ? "true" : "false",
     "data-selected": selected ? "true" : "false",
     "data-loading": loading ? "true" : "false",
     "aria-busy": loading || undefined,
     title: htmlTitle,
-    role: "listitem",
   };
+
+  let control: ReactNode;
   if (dest && !disabled) {
-    return (
-      <Link href={dest} onClick={onClick} {...props} aria-current={selected ? "page" : undefined}>
+    control = (
+      <Link
+        href={dest}
+        onClick={onClick}
+        {...itemProps}
+        aria-current={selected ? "page" : undefined}
+      >
         {inner}
       </Link>
     );
-  }
-  if (onClick) {
-    return (
-      <button type="button" onClick={onClick} disabled={disabled || loading} {...props}>
+  } else if (onClick) {
+    control = (
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled || loading}
+        aria-pressed={selected !== undefined ? selected : undefined}
+        {...itemProps}
+      >
         {inner}
       </button>
     );
+  } else {
+    control = <div {...itemProps}>{inner}</div>;
   }
-  return <div {...props}>{inner}</div>;
+
+  return (
+    <div className="nui-list-row" role="listitem">
+      {control}
+    </div>
+  );
 }

@@ -135,6 +135,7 @@ describe("AdminTable", () => {
           title: "Processing Video Done",
           updated_at: "2025-01-01T00:01:05Z",
         },
+        // Stale pre-sync MongoDB document for r1
         { ...readyItem, title: "Original Title", updated_at: "2025-01-01T00:00:00Z" },
       ],
       total: 2,
@@ -150,6 +151,7 @@ describe("AdminTable", () => {
         <AdminTable initialContents={[pendingItem, readyItem]} channels={CHANNELS} />,
       );
 
+      // Edit r1 (second row)
       const editButtons = screen.getAllByRole("button", { name: "Edit" });
       fireEvent.click(editButtons[1]);
       const titleInput = screen.getByDisplayValue("Original Title");
@@ -162,6 +164,7 @@ describe("AdminTable", () => {
 
       expect(screen.getByText("Saved Title")).toBeDefined();
 
+      // Poll fires and flips the last processing row to ready while returning stale r1
       await act(async () => {
         await vi.advanceTimersByTimeAsync(5000);
         await Promise.resolve();
@@ -172,6 +175,7 @@ describe("AdminTable", () => {
       expect(screen.getByText("Saved Title")).toBeDefined();
       expect(screen.queryByText("Original Title")).toBeNull();
 
+      // Polling stops because no row remains pending/processing
       await act(async () => {
         await vi.advanceTimersByTimeAsync(5000);
       });
@@ -207,6 +211,7 @@ describe("AdminTable", () => {
 
     const getSpy = vi
       .spyOn(api, "getAdminContents")
+      // First poll: stale pre-sync MongoDB response while p1 stays processing
       .mockResolvedValueOnce({
         contents: [
           { ...pendingItem },
@@ -219,6 +224,7 @@ describe("AdminTable", () => {
         has_next: false,
         has_prev: false,
       })
+      // Second poll: newer update after sync
       .mockResolvedValueOnce({
         contents: [
           { ...pendingItem, status: "ready", updated_at: "2025-01-01T00:02:00Z" },
@@ -252,6 +258,7 @@ describe("AdminTable", () => {
 
     expect(screen.getByText("Archived")).toBeDefined();
 
+    // First poll: stale response must not revert Archived badge
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000);
       await Promise.resolve();
@@ -259,6 +266,7 @@ describe("AdminTable", () => {
     expect(getSpy).toHaveBeenCalledTimes(1);
     expect(screen.getByText("Archived")).toBeDefined();
 
+    // Second poll: newer updated_at is adopted
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000);
       await Promise.resolve();
@@ -356,6 +364,7 @@ describe("AdminTable", () => {
 
     renderWithProviders(<AdminTable initialContents={[pendingItem]} channels={CHANNELS} />);
 
+    // 1回目: 通信失敗してもポーリングは停止しない
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000);
       await Promise.resolve();
@@ -363,6 +372,7 @@ describe("AdminTable", () => {
     expect(getSpy).toHaveBeenCalledTimes(1);
     expect(screen.getByText("Processing")).toBeDefined();
 
+    // 2回目: 再試行が成功し表示中の行が更新される
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000);
       await Promise.resolve();
@@ -402,6 +412,7 @@ describe("AdminTable", () => {
     expect(screen.getByText("Null Tags Content")).toBeDefined();
     expect(screen.getByText("Archived")).toBeDefined();
 
+    // 再描画された行の編集画面を開いてもクラッシュせず、tags 入力が空文字になる
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     expect(screen.getByRole("dialog", { name: "Edit Content" })).toBeDefined();
     expect(screen.getByDisplayValue("Null Tags Content")).toBeDefined();

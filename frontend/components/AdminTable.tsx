@@ -73,9 +73,13 @@ export default function AdminTable({
   const [uploadOpen, setUploadOpen] = useState(false);
   const { t, language } = useLanguage();
   const toast = useToast();
+  // 編集・アーカイブ成功直後の行が、CQRS 同期前の並び替え/ページ応答やポーリング応答で古い値に巻き戻るのを防ぐため
+  // 保存済み行を保持し、応答側の updated_at が保存値より新しい（ポーリングでは同等以上）ときにのみ反映する。
   const protectedSavedRef = useRef<Map<string, Content>>(new Map());
   const prevInitialContentsRef = useRef(initialContents);
 
+  // ページ送り・並び替え応答が届いてもモーダル状態を保つため、AdminTable を再マウントせず一覧だけ同期する。
+  // 保存後に遅延到着したページ応答が保存済みの同一 ID 行を古い値で上書きしないよう保護する。
   useEffect(() => {
     if (prevInitialContentsRef.current !== initialContents) {
       prevInitialContentsRef.current = initialContents;
@@ -98,6 +102,8 @@ export default function AdminTable({
 
   const hasInProgress = contents.some((c) => IN_PROGRESS_STATUSES.includes(c.status));
 
+  // Poll while any row is still converting so pending/processing rows flip to
+  // ready (or error) without requiring a manual page reload.
   useEffect(() => {
     if (!hasInProgress) return;
 

@@ -56,9 +56,31 @@ interface TextAreaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
   autoResize?: boolean;
 }
 
+function resizeTextarea(el: HTMLTextAreaElement | null, maxRows: number, autoResize: boolean) {
+  if (!autoResize || !el) return;
+  el.style.height = "auto";
+  const style = window.getComputedStyle(el);
+  const line = parseFloat(style.lineHeight) || 20;
+  const pad = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+  const max = line * maxRows + pad;
+  el.style.height = `${Math.min(el.scrollHeight, max)}px`;
+  el.style.overflowY = el.scrollHeight > max ? "auto" : "hidden";
+}
+
 /** 入力に合わせて高さが伸びる、複数行の入力欄である。label・error にも対応する。 */
 export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function TextArea(
-  { label, error, id, maxRows = 6, autoResize = true, value, className, rows = 2, ...rest },
+  {
+    label,
+    error,
+    id,
+    maxRows = 6,
+    autoResize = true,
+    value,
+    className,
+    rows = 2,
+    onInput,
+    ...rest
+  },
   ref,
 ) {
   const autoId = useId();
@@ -67,16 +89,7 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function 
 
   useLayoutEffect(() => {
     void value;
-    if (!autoResize) return;
-    const el = innerRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    const style = window.getComputedStyle(el);
-    const line = parseFloat(style.lineHeight) || 20;
-    const pad = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
-    const max = line * maxRows + pad;
-    el.style.height = `${Math.min(el.scrollHeight, max)}px`;
-    el.style.overflowY = el.scrollHeight > max ? "auto" : "hidden";
+    resizeTextarea(innerRef.current, maxRows, autoResize);
   }, [value, maxRows, autoResize]);
 
   const textareaEl = (
@@ -91,6 +104,10 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function 
       value={value}
       aria-invalid={error ? true : undefined}
       className={`nui-input nui-textarea ${!label && className ? className : ""}`.trim()}
+      onInput={(e) => {
+        resizeTextarea(e.currentTarget, maxRows, autoResize);
+        onInput?.(e);
+      }}
       {...rest}
     />
   );

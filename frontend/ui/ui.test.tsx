@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   Alert,
   BackButton,
@@ -7,11 +7,16 @@ import {
   Card,
   Chip,
   FileField,
+  ListItem,
+  ListSection,
   Modal,
+  NavigationHistoryProvider,
   Pagination,
   ProgressBar,
   Segmented,
   SelectField,
+  SplitView,
+  TabBar,
   Table,
   TableBody,
   TableCell,
@@ -23,6 +28,25 @@ import {
   useToast,
 } from "./index";
 
+const navMocks = vi.hoisted(() => ({
+  pathname: "/contents/vid001",
+  push: vi.fn(),
+  replace: vi.fn(),
+  prefetch: vi.fn(),
+  back: vi.fn(),
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    push: navMocks.push,
+    replace: navMocks.replace,
+    prefetch: navMocks.prefetch,
+    back: navMocks.back,
+  }),
+  usePathname: () => navMocks.pathname,
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 function ToastHarness() {
   const show = useToast();
   return (
@@ -33,6 +57,12 @@ function ToastHarness() {
 }
 
 describe("@/ui components", () => {
+  beforeEach(() => {
+    navMocks.pathname = "/contents/vid001";
+    navMocks.push.mockReset();
+    navMocks.back.mockReset();
+  });
+
   it("renders SelectField, TextArea with label/error, and FileField", () => {
     const onChange = vi.fn();
     render(
@@ -62,6 +92,19 @@ describe("@/ui components", () => {
 
     expect(screen.getByLabelText("Media")).toBeDefined();
     expect(screen.getByText("MP4 only")).toBeDefined();
+  });
+
+  it("recalculates TextArea height on input for uncontrolled defaultValue usage", () => {
+    render(<TextArea aria-label="Cue" defaultValue="line 1" rows={1} maxRows={4} />);
+    const textarea = screen.getByLabelText("Cue") as HTMLTextAreaElement;
+
+    Object.defineProperty(textarea, "scrollHeight", {
+      configurable: true,
+      get: () => 48,
+    });
+    fireEvent.input(textarea, { target: { value: "line 1\nline 2" } });
+    expect(textarea.style.height).toBe("48px");
+    expect(textarea.style.overflowY).toBe("hidden");
   });
 
   it("renders ProgressBar, Alert, Table, Pagination, Chip, and interactive Card", () => {
@@ -113,6 +156,28 @@ describe("@/ui components", () => {
     expect(onNext).toHaveBeenCalledTimes(1);
   });
 
+  it("preserves semantic button and link roles inside ListItem while wrapping with listitem", () => {
+    const onAction = vi.fn();
+    render(
+      <ListSection title="Actions">
+        <ListItem title="Japanese" selected={true} onClick={onAction} />
+        <ListItem title="Blu-ray" href="/channels/bluray" selected={true} />
+      </ListSection>,
+    );
+
+    const listItems = screen.getAllByRole("listitem");
+    expect(listItems).toHaveLength(2);
+
+    const button = screen.getByRole("button", { name: "Japanese" });
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(button);
+    expect(onAction).toHaveBeenCalledTimes(1);
+
+    const link = screen.getByRole("link", { name: "Blu-ray" });
+    expect(link.getAttribute("href")).toBe("/channels/bluray");
+    expect(link.getAttribute("aria-current")).toBe("page");
+  });
+
   it("prevents Modal closing when closeDisabled is true", () => {
     const onClose = vi.fn();
     render(
@@ -128,23 +193,114 @@ describe("@/ui components", () => {
     expect(closeBtn.disabled).toBe(true);
   });
 
-  it("renders Segmented, BackButton with fallbackHref, and ToastProvider", () => {
+  it("tracks in-app history depth in NavigationHistoryProvider and falls back to fallbackHref at root", () => {
+    const { rerender } = render(
+      <NavigationHistoryProvider>
+        <BackButton fallbackHref="/" label="Back" />
+      </NavigationHistoryProvider>,
+    );
+
+    // Direct entry: no in-app history, falls back to fallbackHref
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(navMocks.push).toHaveBeenCalledWith("/");
+    expect(navMocks.back).not.toHaveBeenCalled();
+
+    // Navigate forward within app (/contents/vid001 -> /channels/bluray)
+    navMocks.pathname = "/channels/bluray";
+    rerender(
+      <NavigationHistoryProvider>
+        <BackButton fallbackHref="/" label="Back" />
+      </NavigationHistoryProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(navMocks.back).toHaveBeenCalledTimes(1);
+
+    // Simulate returning back to /contents/vid001 via popstate
+    navMocks.pathname = "/contents/vid001";
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    rerender(
+      <NavigationHistoryProvider>
+        <BackButton fallbackHref="/" label="Back" />
+      </NavigationHistoryProvider>,
+    );
+
+    // Back at initial entry: pressing BackButton must use fallbackHref instead of router.back()
+    navMocks.push.mockClear();
+    navMocks.back.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(navMocks.back).not.toHaveBeenCalled();
+    expect(navMocks.push).toHaveBeenCalledWith("/");
+  });
+
+  it("renders nothing for BackButton when neither history nor fallbackHref exists", () => {
+    render(
+      <NavigationHistoryProvider>
+        <BackButton label="Back" />
+      </NavigationHistoryProvider>,
+    );
+    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+  });
+
+  it("renders SplitView with aside resizer keyboard controls and TabBar", () => {
+    const onAsideWidthChange = vi.fn();
+    const onSelectTab = vi.fn();
     const onSeg = vi.fn();
+
     render(
       <ToastProvider>
-        <BackButton fallbackHref="/" label="Back" />
-        <Segmented
-          label="Filter"
-          value="all"
-          onChange={onSeg}
-          options={[
-            { value: "all", label: "All" },
-            { value: "video", label: "Video" },
+        <SplitView
+          sidebar={<div>Sidebar</div>}
+          main={
+            <div>
+              <Segmented
+                label="Filter"
+                value="all"
+                onChange={onSeg}
+                options={[
+                  { value: "all", label: "All" },
+                  { value: "video", label: "Video" },
+                ]}
+              />
+              <ToastHarness />
+            </div>
+          }
+          aside={<div>Aside</div>}
+          asideWidth={420}
+          onAsideWidthChange={onAsideWidthChange}
+        />
+        <TabBar
+          items={[
+            {
+              key: "home",
+              label: "Home",
+              icon: <span>H</span>,
+              badge: 3,
+              active: true,
+              onSelect: onSelectTab,
+            },
+            {
+              key: "admin",
+              label: "Admin",
+              icon: <span>A</span>,
+              active: false,
+              onSelect: onSelectTab,
+            },
           ]}
         />
-        <ToastHarness />
       </ToastProvider>,
     );
+
+    expect(screen.getByText("Sidebar")).toBeDefined();
+    expect(screen.getByText("Aside")).toBeDefined();
+
+    const separator = screen.getByRole("separator");
+    fireEvent.keyDown(separator, { key: "ArrowLeft" });
+    expect(onAsideWidthChange).toHaveBeenCalledWith(436);
+    fireEvent.keyDown(separator, { key: "ArrowRight", shiftKey: true });
+    expect(onAsideWidthChange).toHaveBeenCalledWith(372);
+    fireEvent.keyDown(separator, { key: "Home" });
+    expect(onAsideWidthChange).toHaveBeenCalledWith(320);
 
     fireEvent.click(screen.getByRole("tab", { name: "Video" }));
     expect(onSeg).toHaveBeenCalledWith("video");
@@ -152,6 +308,10 @@ describe("@/ui components", () => {
     fireEvent.click(screen.getByRole("button", { name: "Trigger" }));
     expect(screen.getByText("Saved!")).toBeDefined();
 
-    expect(screen.getByRole("button", { name: "Back" })).toBeDefined();
+    const homeTab = screen.getByRole("button", { name: /Home/ });
+    expect(homeTab.getAttribute("aria-current")).toBe("page");
+    expect(screen.getByText("3")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: /Admin/ }));
+    expect(onSelectTab).toHaveBeenCalledTimes(1);
   });
 });

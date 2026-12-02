@@ -57,6 +57,7 @@ export default function VrViewer({ variants }: Props) {
 
       containerRef.current.appendChild(scene);
 
+      // Auto-play after scene loads
       scene.addEventListener("loaded", () => {
         video.play().catch(() => {});
       });
@@ -65,6 +66,7 @@ export default function VrViewer({ variants }: Props) {
     init().catch(console.error);
 
     return () => {
+      // Cleanup: remove a-scene if it was added
       if (containerRef.current) {
         const scene = containerRef.current.querySelector("a-scene");
         if (scene) scene.remove();
