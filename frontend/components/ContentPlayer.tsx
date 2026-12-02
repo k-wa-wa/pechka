@@ -3,23 +3,16 @@
 import dynamic from "next/dynamic";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import type { MongoVariant } from "@/lib/types";
+import { LoadingState } from "@/ui";
 
 function LoadingFallback({ textKey }: { textKey: string }) {
   const { t } = useLanguage();
   return (
     <div
-      style={{
-        width: "100%",
-        aspectRatio: "16/9",
-        backgroundColor: "var(--bg)",
-        borderRadius: "var(--radius-md)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        color: "var(--muted)",
-      }}
+      className="pechka-player-frame"
+      style={{ display: "flex", alignItems: "center", justifyContent: "center" }}
     >
-      {t(textKey)}
+      <LoadingState message={t(textKey)} />
     </div>
   );
 }

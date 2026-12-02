@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import type { MongoVariant } from "@/lib/types";
+import { EmptyState } from "@/ui";
 
 interface Props {
   variants: MongoVariant[];
@@ -56,7 +57,6 @@ export default function VrViewer({ variants }: Props) {
 
       containerRef.current.appendChild(scene);
 
-      // Auto-play after scene loads
       scene.addEventListener("loaded", () => {
         video.play().catch(() => {});
       });
@@ -65,7 +65,6 @@ export default function VrViewer({ variants }: Props) {
     init().catch(console.error);
 
     return () => {
-      // Cleanup: remove a-scene if it was added
       if (containerRef.current) {
         const scene = containerRef.current.querySelector("a-scene");
         if (scene) scene.remove();
@@ -75,32 +74,8 @@ export default function VrViewer({ variants }: Props) {
   }, [masterVariant]);
 
   if (!masterVariant) {
-    return (
-      <div
-        style={{
-          width: "100%",
-          height: "100vh",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: "var(--bg)",
-          color: "var(--muted)",
-        }}
-      >
-        VRコンテンツが見つかりません
-      </div>
-    );
+    return <EmptyState>VRコンテンツが見つかりません</EmptyState>;
   }
 
-  return (
-    <div
-      ref={containerRef}
-      style={{
-        width: "100%",
-        height: "calc(100vh - 60px)",
-        backgroundColor: "var(--bg)",
-        position: "relative",
-      }}
-    />
-  );
+  return <div ref={containerRef} className="pechka-vr-stage" />;
 }

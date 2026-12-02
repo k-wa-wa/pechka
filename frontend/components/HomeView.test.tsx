@@ -5,13 +5,14 @@ import { CONTENTS } from "@/mocks/fixtures";
 import HomeView from "./HomeView";
 
 describe("HomeView", () => {
-  it("renders contents in home view", () => {
+  it("renders contents and segmented filter in home view", () => {
     render(
       <LanguageProvider>
-        <HomeView carouselReady={CONTENTS} gridItems={CONTENTS} currentType="" />
+        <HomeView gridItems={CONTENTS} currentType="" />
       </LanguageProvider>,
     );
 
     expect(screen.getByText("All")).toBeDefined();
+    expect(screen.getByText(CONTENTS[0].title)).toBeDefined();
   });
 });

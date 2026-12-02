@@ -30,8 +30,9 @@ describe("UploadModal", () => {
     const closeBtn = screen.getByRole("button", { name: "Close" });
     const cancelBtn = screen.getByRole("button", { name: "Cancel" });
 
-    // Upload button is disabled until file + title are filled, so last focusable is Cancel
-    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).toBe(dialog);
+
+    fireEvent.keyDown(document, { key: "Tab" });
     expect(document.activeElement).toBe(closeBtn);
 
     fireEvent.keyDown(document, { key: "Tab", shiftKey: true });

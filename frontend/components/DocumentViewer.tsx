@@ -4,6 +4,7 @@ import type React from "react";
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { resolveDocumentViewerKind } from "@/lib/types";
+import { Alert, Button, EmptyState, LoadingState } from "@/ui";
 
 interface Props {
   title?: string;
@@ -27,7 +28,6 @@ function isSafeHref(href: string): boolean {
 
 function renderInlineMarkdown(text: string): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];
-  // Match inline code `...`, links [text](url), bold **...**, italic *...*
   const tokenRegex = /(`[^`]+`)|(\[[^\]]+\]\([^)]+\))|(\*\*[^*]+\*\*)|(\*[^*]+\*)/g;
   let lastIndex = 0;
   let key = 0;
@@ -47,7 +47,7 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
             borderRadius: "var(--radius-sm)",
             backgroundColor: "var(--bg)",
             border: "1px solid var(--line)",
-            fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+            fontFamily: "var(--font-mono)",
             fontSize: "0.9em",
           }}
         >
@@ -103,56 +103,14 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
   }
 
   return (
-    <div
-      style={{
-        margin: "16px 0",
-        borderRadius: "var(--radius-md)",
-        border: "1px solid var(--line)",
-        backgroundColor: "var(--bg)",
-        overflow: "hidden",
-      }}
-    >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          padding: "6px 12px",
-          borderBottom: "1px solid var(--line)",
-          fontSize: 12,
-          color: "var(--muted)",
-        }}
-      >
-        <span style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}>
-          {lang || "text"}
-        </span>
-        <button
-          type="button"
-          onClick={handleCopy}
-          style={{
-            padding: "2px 8px",
-            borderRadius: "var(--radius-sm)",
-            border: "1px solid var(--line)",
-            backgroundColor: "var(--card)",
-            color: "var(--fg)",
-            fontSize: 11,
-            cursor: "pointer",
-          }}
-        >
+    <div className="pechka-code-block">
+      <div className="pechka-code-header">
+        <span>{lang || "text"}</span>
+        <Button size="sm" variant="secondary" onClick={handleCopy}>
           {copied ? t("document.copied") : t("document.copyCode")}
-        </button>
+        </Button>
       </div>
-      <pre
-        style={{
-          margin: 0,
-          padding: "14px 16px",
-          overflowX: "auto",
-          fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
-          fontSize: 13,
-          lineHeight: 1.6,
-          color: "var(--fg)",
-        }}
-      >
+      <pre className="pechka-code-pre">
         <code>{code}</code>
       </pre>
     </div>
@@ -168,13 +126,11 @@ function MarkdownBody({ markdown }: { markdown: string }) {
   while (i < lines.length) {
     const line = lines[i];
 
-    // Blank line
     if (line.trim() === "") {
       i++;
       continue;
     }
 
-    // Fenced code block
     if (line.trim().startsWith("```")) {
       const lang = line.trim().slice(3).trim();
       const codeLines: string[] = [];
@@ -183,12 +139,11 @@ function MarkdownBody({ markdown }: { markdown: string }) {
         codeLines.push(lines[i]);
         i++;
       }
-      if (i < lines.length) i++; // skip closing ```
+      if (i < lines.length) i++;
       elements.push(<CodeBlock key={`block-${key++}`} lang={lang} code={codeLines.join("\n")} />);
       continue;
     }
 
-    // Horizontal rule
     if (/^(-{3,}|\*{3,}|_{3,})$/.test(line.trim())) {
       elements.push(
         <hr
@@ -200,7 +155,6 @@ function MarkdownBody({ markdown }: { markdown: string }) {
       continue;
     }
 
-    // Heading
     const headingMatch = line.match(/^(#{1,6})\s+(.*)$/);
     if (headingMatch) {
       const level = headingMatch[1].length;
@@ -228,7 +182,6 @@ function MarkdownBody({ markdown }: { markdown: string }) {
       continue;
     }
 
-    // Table
     if (
       line.includes("|") &&
       i + 1 < lines.length &&
@@ -243,7 +196,7 @@ function MarkdownBody({ markdown }: { markdown: string }) {
           .map((cell) => cell.trim());
 
       const headers = parseRow(line);
-      i += 2; // skip header and separator
+      i += 2;
       const rows: string[][] = [];
       while (i < lines.length && lines[i].includes("|") && lines[i].trim() !== "") {
         rows.push(parseRow(lines[i]));
@@ -281,13 +234,7 @@ function MarkdownBody({ markdown }: { markdown: string }) {
               {rows.map((r, rIdx) => (
                 <tr key={rIdx} style={{ borderBottom: "1px solid var(--line)" }}>
                   {r.map((cell, cIdx) => (
-                    <td
-                      key={cIdx}
-                      style={{
-                        padding: "8px 12px",
-                        color: "var(--fg)",
-                      }}
-                    >
+                    <td key={cIdx} style={{ padding: "8px 12px", color: "var(--fg)" }}>
                       {renderInlineMarkdown(cell)}
                     </td>
                   ))}
@@ -300,7 +247,6 @@ function MarkdownBody({ markdown }: { markdown: string }) {
       continue;
     }
 
-    // Blockquote
     if (line.trim().startsWith(">")) {
       const quoteLines: string[] = [];
       while (i < lines.length && lines[i].trim().startsWith(">")) {
@@ -325,7 +271,6 @@ function MarkdownBody({ markdown }: { markdown: string }) {
       continue;
     }
 
-    // Unordered list
     if (/^\s*[-*]\s+/.test(line)) {
       const items: string[] = [];
       while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
@@ -352,7 +297,6 @@ function MarkdownBody({ markdown }: { markdown: string }) {
       continue;
     }
 
-    // Ordered list
     if (/^\s*\d+\.\s+/.test(line)) {
       const items: string[] = [];
       while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
@@ -379,7 +323,6 @@ function MarkdownBody({ markdown }: { markdown: string }) {
       continue;
     }
 
-    // Paragraph
     const paraLines: string[] = [];
     while (
       i < lines.length &&
@@ -462,74 +405,25 @@ export default function DocumentViewer({
   }, [viewerKind, resourceUrl, initialMarkdown, t]);
 
   if (!resourceUrl && initialMarkdown == null) {
-    return (
-      <div
-        style={{
-          width: "100%",
-          minHeight: 280,
-          backgroundColor: "var(--card)",
-          border: "1px solid var(--line)",
-          borderRadius: "var(--radius-md)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          color: "var(--muted)",
-          fontSize: 14,
-        }}
-      >
-        {t("document.notFound")}
-      </div>
-    );
+    return <EmptyState>{t("document.notFound")}</EmptyState>;
   }
 
   return (
-    <div
-      style={{
-        width: "100%",
-        backgroundColor: "var(--card)",
-        border: "1px solid var(--line)",
-        borderRadius: "var(--radius-md)",
-        overflow: "hidden",
-      }}
-    >
-      {/* Body */}
+    <div className="pechka-doc-frame">
       {viewerKind === "pdf" && resourceUrl ? (
         <iframe
           src={`${resourceUrl}#toolbar=0&navpanes=0`}
           title={title || "PDF Document"}
-          style={{
-            width: "100%",
-            height: "80vh",
-            minHeight: 600,
-            border: "none",
-            display: "block",
-            backgroundColor: "var(--document-paper)",
-          }}
+          className="pechka-doc-pdf"
         />
       ) : loading ? (
-        <div
-          style={{
-            padding: "64px 24px",
-            textAlign: "center",
-            color: "var(--muted)",
-            fontSize: 14,
-          }}
-        >
-          {t("document.loading")}
-        </div>
+        <LoadingState message={t("document.loading")} />
       ) : error ? (
-        <div
-          style={{
-            padding: "48px 24px",
-            textAlign: "center",
-            color: "var(--warn)",
-            fontSize: 14,
-          }}
-        >
-          {error}
+        <div className="pechka-doc-markdown">
+          <Alert tone="warn">{error}</Alert>
         </div>
       ) : (
-        <div style={{ padding: "24px 28px" }}>
+        <div className="pechka-doc-markdown nui-selectable">
           <MarkdownBody markdown={markdownText ?? ""} />
         </div>
       )}

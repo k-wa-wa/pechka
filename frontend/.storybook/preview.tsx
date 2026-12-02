@@ -2,6 +2,7 @@ import type { Preview } from "@storybook/nextjs-vite";
 import { mswLoader } from "msw-storybook-addon/csf3";
 import { LanguageProvider } from "../lib/i18n/LanguageContext";
 import { handlers } from "../mocks/handlers";
+import { ToastProvider } from "../ui";
 import "../app/globals.css";
 
 const preview: Preview = {
@@ -22,7 +23,18 @@ const preview: Preview = {
   decorators: [
     (Story) => (
       <LanguageProvider>
-        <Story />
+        <ToastProvider>
+          <div
+            style={{
+              height: "100dvh",
+              display: "flex",
+              flexDirection: "column",
+              overflow: "auto",
+            }}
+          >
+            <Story />
+          </div>
+        </ToastProvider>
       </LanguageProvider>
     ),
   ],

@@ -1,9 +1,19 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as api from "@/lib/api";
 import { LanguageProvider } from "@/lib/i18n/LanguageContext";
 import { ADMIN_CONTENTS, CHANNELS } from "@/mocks/fixtures";
+import { ToastProvider } from "@/ui";
 import AdminView from "./AdminView";
+
+function renderWithProviders(ui: ReactNode) {
+  return render(
+    <LanguageProvider>
+      <ToastProvider>{ui}</ToastProvider>
+    </LanguageProvider>,
+  );
+}
 
 describe("AdminView", () => {
   afterEach(() => {
@@ -11,19 +21,17 @@ describe("AdminView", () => {
   });
 
   it("renders admin view with initial contents and sort selector", () => {
-    render(
-      <LanguageProvider>
-        <AdminView
-          contents={ADMIN_CONTENTS}
-          total={ADMIN_CONTENTS.length}
-          limit={10}
-          nextCursor={null}
-          prevCursor={null}
-          hasNext={false}
-          hasPrev={false}
-          channels={CHANNELS}
-        />
-      </LanguageProvider>,
+    renderWithProviders(
+      <AdminView
+        contents={ADMIN_CONTENTS}
+        total={ADMIN_CONTENTS.length}
+        limit={10}
+        nextCursor={null}
+        prevCursor={null}
+        hasNext={false}
+        hasPrev={false}
+        channels={CHANNELS}
+      />,
     );
 
     expect(screen.getByText(ADMIN_CONTENTS[0].title)).toBeDefined();
@@ -65,19 +73,17 @@ describe("AdminView", () => {
         has_prev: false,
       });
 
-    render(
-      <LanguageProvider>
-        <AdminView
-          contents={page1}
-          total={3}
-          limit={1}
-          nextCursor="cur-1-next"
-          prevCursor={null}
-          hasNext={true}
-          hasPrev={false}
-          channels={CHANNELS}
-        />
-      </LanguageProvider>,
+    renderWithProviders(
+      <AdminView
+        contents={page1}
+        total={3}
+        limit={1}
+        nextCursor="cur-1-next"
+        prevCursor={null}
+        hasNext={true}
+        hasPrev={false}
+        channels={CHANNELS}
+      />,
     );
 
     const prevBtn = screen.getByRole("button", { name: "Previous" }) as HTMLButtonElement;
@@ -85,7 +91,6 @@ describe("AdminView", () => {
     expect(prevBtn.disabled).toBe(true);
     expect(nextBtn.disabled).toBe(false);
 
-    // Next -> page 2
     fireEvent.click(nextBtn);
     await waitFor(() => expect(screen.getByText(page2[0].title)).toBeDefined());
     expect(getSpy).toHaveBeenNthCalledWith(1, {
@@ -95,7 +100,6 @@ describe("AdminView", () => {
     });
     expect(screen.getByText("Page 2 / 3")).toBeDefined();
 
-    // Prev -> page 1
     fireEvent.click(screen.getByRole("button", { name: "Previous" }));
     await waitFor(() => expect(screen.getByText(page1[0].title)).toBeDefined());
     expect(getSpy).toHaveBeenNthCalledWith(2, {
@@ -105,7 +109,6 @@ describe("AdminView", () => {
     });
     expect(screen.getByText("Page 1 / 3")).toBeDefined();
 
-    // Sort change -> resets to first page without cursor
     fireEvent.change(screen.getByLabelText("Sort by"), { target: { value: "title_asc" } });
     await waitFor(() => expect(screen.getByText(sortedPage1[0].title)).toBeDefined());
     expect(getSpy).toHaveBeenNthCalledWith(3, {
@@ -139,19 +142,17 @@ describe("AdminView", () => {
         has_prev: false,
       });
 
-    render(
-      <LanguageProvider>
-        <AdminView
-          contents={[ADMIN_CONTENTS[1]]}
-          total={2}
-          limit={1}
-          nextCursor="stale-cursor"
-          prevCursor={null}
-          hasNext={true}
-          hasPrev={false}
-          channels={CHANNELS}
-        />
-      </LanguageProvider>,
+    renderWithProviders(
+      <AdminView
+        contents={[ADMIN_CONTENTS[1]]}
+        total={2}
+        limit={1}
+        nextCursor="stale-cursor"
+        prevCursor={null}
+        hasNext={true}
+        hasPrev={false}
+        channels={CHANNELS}
+      />,
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
@@ -178,19 +179,17 @@ describe("AdminView", () => {
         }),
     );
 
-    render(
-      <LanguageProvider>
-        <AdminView
-          contents={[ADMIN_CONTENTS[0]]}
-          total={2}
-          limit={1}
-          nextCursor="cur-1"
-          prevCursor={null}
-          hasNext={true}
-          hasPrev={false}
-          channels={CHANNELS}
-        />
-      </LanguageProvider>,
+    renderWithProviders(
+      <AdminView
+        contents={[ADMIN_CONTENTS[0]]}
+        total={2}
+        limit={1}
+        nextCursor="cur-1"
+        prevCursor={null}
+        hasNext={true}
+        hasPrev={false}
+        channels={CHANNELS}
+      />,
     );
 
     fireEvent.change(screen.getByLabelText("Sort by"), { target: { value: "title_desc" } });
@@ -203,7 +202,6 @@ describe("AdminView", () => {
     await waitFor(() => {
       expect(screen.getByText("Failed to load page")).toBeDefined();
     });
-    // Sort and items remain unchanged on error
     expect((screen.getByLabelText("Sort by") as HTMLSelectElement).value).toBe("updated_desc");
     expect(screen.getByText(ADMIN_CONTENTS[0].title)).toBeDefined();
     expect((screen.getByLabelText("Sort by") as HTMLSelectElement).disabled).toBe(false);
@@ -223,29 +221,25 @@ describe("AdminView", () => {
     const row1 = ADMIN_CONTENTS[0];
     const row2 = ADMIN_CONTENTS[1];
 
-    render(
-      <LanguageProvider>
-        <AdminView
-          contents={[row1]}
-          total={2}
-          limit={1}
-          nextCursor="cur-1"
-          prevCursor={null}
-          hasNext={true}
-          hasPrev={false}
-          channels={CHANNELS}
-        />
-      </LanguageProvider>,
+    renderWithProviders(
+      <AdminView
+        contents={[row1]}
+        total={2}
+        limit={1}
+        nextCursor="cur-1"
+        prevCursor={null}
+        hasNext={true}
+        hasPrev={false}
+        channels={CHANNELS}
+      />,
     );
 
-    // 並び替え要求を開始し、応答待ちの間に編集モーダルを開いて入力する
     fireEvent.change(screen.getByLabelText("Sort by"), { target: { value: "title_asc" } });
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
 
     const titleInput = screen.getByDisplayValue(row1.title) as HTMLInputElement;
     fireEvent.change(titleInput, { target: { value: "In-Progress Draft Title" } });
 
-    // 遅れて並び替え応答が到着しても、編集モーダルが閉じず入力内容が保持される
     resolveSort?.({
       contents: [row2],
       total: 2,
@@ -283,14 +277,12 @@ describe("AdminView", () => {
 
     const getSpy = vi
       .spyOn(api, "getAdminContents")
-      // 1回目: 遅れて届く並び替え応答（保存前の古い値）
       .mockImplementationOnce(
         () =>
           new Promise((resolve) => {
             resolveSort = resolve;
           }),
       )
-      // 2回目: 同期後のポーリング応答（保存時刻と同じ updated_at で status が ready に進む）
       .mockResolvedValueOnce({
         contents: [
           {
@@ -318,25 +310,21 @@ describe("AdminView", () => {
     }) as typeof fetch;
 
     try {
-      render(
-        <LanguageProvider>
-          <AdminView
-            contents={[processingRow]}
-            total={1}
-            limit={10}
-            nextCursor={null}
-            prevCursor={null}
-            hasNext={false}
-            hasPrev={false}
-            channels={CHANNELS}
-          />
-        </LanguageProvider>,
+      renderWithProviders(
+        <AdminView
+          contents={[processingRow]}
+          total={1}
+          limit={10}
+          nextCursor={null}
+          prevCursor={null}
+          hasNext={false}
+          hasPrev={false}
+          channels={CHANNELS}
+        />,
       );
 
-      // 1. 並び替え開始（応答はまだ返らない）
       fireEvent.change(screen.getByLabelText("Sort by"), { target: { value: "title_asc" } });
 
-      // 2. 同じ行を編集・保存（updated_at = 00:01:00Z）
       fireEvent.click(screen.getByRole("button", { name: "Edit" }));
       fireEvent.change(screen.getByDisplayValue("Original Processing Title"), {
         target: { value: "Saved Title" },
@@ -348,7 +336,6 @@ describe("AdminView", () => {
       });
       expect(screen.getByText("Saved Title")).toBeDefined();
 
-      // 3. 保存前の一覧応答（updated_at = 00:00:00Z）が遅れて届くが、保存値で上書きされない
       await act(async () => {
         resolveSort?.({
           contents: [processingRow],
@@ -365,7 +352,6 @@ describe("AdminView", () => {
       expect(screen.getByText("Saved Title")).toBeDefined();
       expect(screen.queryByText("Original Processing Title")).toBeNull();
 
-      // 4. 保存時刻と同じ updated_at の同期済みポーリング応答が反映される
       await act(async () => {
         await vi.advanceTimersByTimeAsync(5000);
         await Promise.resolve();

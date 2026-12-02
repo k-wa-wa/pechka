@@ -1,9 +1,19 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as api from "@/lib/api";
 import { LanguageProvider } from "@/lib/i18n/LanguageContext";
 import { ADMIN_CONTENTS, CHANNELS } from "@/mocks/fixtures";
+import { ToastProvider } from "@/ui";
 import AdminTable from "./AdminTable";
+
+function renderWithProviders(ui: ReactNode) {
+  return render(
+    <LanguageProvider>
+      <ToastProvider>{ui}</ToastProvider>
+    </LanguageProvider>,
+  );
+}
 
 describe("AdminTable", () => {
   afterEach(() => {
@@ -12,11 +22,7 @@ describe("AdminTable", () => {
   });
 
   it("renders admin table headers and contents", () => {
-    render(
-      <LanguageProvider>
-        <AdminTable initialContents={ADMIN_CONTENTS} channels={CHANNELS} />
-      </LanguageProvider>,
-    );
+    renderWithProviders(<AdminTable initialContents={ADMIN_CONTENTS} channels={CHANNELS} />);
 
     expect(screen.getByText(ADMIN_CONTENTS[0].title)).toBeDefined();
     expect(screen.queryByLabelText("Sort by")).toBeNull();
@@ -24,15 +30,13 @@ describe("AdminTable", () => {
 
   it("renders sort select when onSortChange is provided and invokes callback", () => {
     const onSortChange = vi.fn();
-    render(
-      <LanguageProvider>
-        <AdminTable
-          initialContents={ADMIN_CONTENTS}
-          channels={CHANNELS}
-          sort="updated_desc"
-          onSortChange={onSortChange}
-        />
-      </LanguageProvider>,
+    renderWithProviders(
+      <AdminTable
+        initialContents={ADMIN_CONTENTS}
+        channels={CHANNELS}
+        sort="updated_desc"
+        onSortChange={onSortChange}
+      />,
     );
 
     const select = screen.getByLabelText("Sort by") as HTMLSelectElement;
@@ -44,16 +48,14 @@ describe("AdminTable", () => {
   });
 
   it("disables sort select when sortDisabled is true", () => {
-    render(
-      <LanguageProvider>
-        <AdminTable
-          initialContents={ADMIN_CONTENTS}
-          channels={CHANNELS}
-          sort="updated_desc"
-          onSortChange={vi.fn()}
-          sortDisabled={true}
-        />
-      </LanguageProvider>,
+    renderWithProviders(
+      <AdminTable
+        initialContents={ADMIN_CONTENTS}
+        channels={CHANNELS}
+        sort="updated_desc"
+        onSortChange={vi.fn()}
+        sortDisabled={true}
+      />,
     );
 
     const select = screen.getByLabelText("Sort by") as HTMLSelectElement;
@@ -83,10 +85,8 @@ describe("AdminTable", () => {
       has_prev: false,
     });
 
-    render(
-      <LanguageProvider>
-        <AdminTable initialContents={[pendingItem, readyItem]} channels={CHANNELS} />
-      </LanguageProvider>,
+    renderWithProviders(
+      <AdminTable initialContents={[pendingItem, readyItem]} channels={CHANNELS} />,
     );
 
     await vi.advanceTimersByTimeAsync(5000);
@@ -135,7 +135,6 @@ describe("AdminTable", () => {
           title: "Processing Video Done",
           updated_at: "2025-01-01T00:01:05Z",
         },
-        // Stale pre-sync MongoDB document for r1
         { ...readyItem, title: "Original Title", updated_at: "2025-01-01T00:00:00Z" },
       ],
       total: 2,
@@ -147,13 +146,10 @@ describe("AdminTable", () => {
     });
 
     try {
-      render(
-        <LanguageProvider>
-          <AdminTable initialContents={[pendingItem, readyItem]} channels={CHANNELS} />
-        </LanguageProvider>,
+      renderWithProviders(
+        <AdminTable initialContents={[pendingItem, readyItem]} channels={CHANNELS} />,
       );
 
-      // Edit r1 (second row)
       const editButtons = screen.getAllByRole("button", { name: "Edit" });
       fireEvent.click(editButtons[1]);
       const titleInput = screen.getByDisplayValue("Original Title");
@@ -166,7 +162,6 @@ describe("AdminTable", () => {
 
       expect(screen.getByText("Saved Title")).toBeDefined();
 
-      // Poll fires and flips the last processing row to ready while returning stale r1
       await act(async () => {
         await vi.advanceTimersByTimeAsync(5000);
         await Promise.resolve();
@@ -177,7 +172,6 @@ describe("AdminTable", () => {
       expect(screen.getByText("Saved Title")).toBeDefined();
       expect(screen.queryByText("Original Title")).toBeNull();
 
-      // Polling stops because no row remains pending/processing
       await act(async () => {
         await vi.advanceTimersByTimeAsync(5000);
       });
@@ -205,7 +199,6 @@ describe("AdminTable", () => {
       updated_at: "2025-01-01T00:00:00Z",
     };
 
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     vi.spyOn(api, "archiveContent").mockResolvedValue({
       ...readyItem,
       archived_at: "2025-01-01T00:01:00Z",
@@ -214,7 +207,6 @@ describe("AdminTable", () => {
 
     const getSpy = vi
       .spyOn(api, "getAdminContents")
-      // First poll: stale pre-sync MongoDB response while p1 stays processing
       .mockResolvedValueOnce({
         contents: [
           { ...pendingItem },
@@ -227,7 +219,6 @@ describe("AdminTable", () => {
         has_next: false,
         has_prev: false,
       })
-      // Second poll: newer update after sync
       .mockResolvedValueOnce({
         contents: [
           { ...pendingItem, status: "ready", updated_at: "2025-01-01T00:02:00Z" },
@@ -246,22 +237,21 @@ describe("AdminTable", () => {
         has_prev: false,
       });
 
-    render(
-      <LanguageProvider>
-        <AdminTable initialContents={[pendingItem, readyItem]} channels={CHANNELS} />
-      </LanguageProvider>,
+    renderWithProviders(
+      <AdminTable initialContents={[pendingItem, readyItem]} channels={CHANNELS} />,
     );
 
     const archiveButtons = screen.getAllByRole("button", { name: "Archive" });
+    fireEvent.click(archiveButtons[1]);
+    const confirmDialog = screen.getByRole("dialog", { name: "Archive" });
     await act(async () => {
-      fireEvent.click(archiveButtons[1]);
+      fireEvent.click(within(confirmDialog).getByRole("button", { name: "Archive" }));
       await Promise.resolve();
       await Promise.resolve();
     });
 
     expect(screen.getByText("Archived")).toBeDefined();
 
-    // First poll: stale response must not revert Archived badge
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000);
       await Promise.resolve();
@@ -269,7 +259,6 @@ describe("AdminTable", () => {
     expect(getSpy).toHaveBeenCalledTimes(1);
     expect(screen.getByText("Archived")).toBeDefined();
 
-    // Second poll: newer updated_at is adopted
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000);
       await Promise.resolve();
@@ -289,7 +278,6 @@ describe("AdminTable", () => {
       archived_at: null,
     };
 
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     vi.spyOn(api, "archiveContent").mockResolvedValue({
       ...readyItem,
       tags: [],
@@ -297,14 +285,12 @@ describe("AdminTable", () => {
       updated_at: "2025-01-01T00:01:00Z",
     });
 
-    render(
-      <LanguageProvider>
-        <AdminTable initialContents={[readyItem]} channels={CHANNELS} />
-      </LanguageProvider>,
-    );
+    renderWithProviders(<AdminTable initialContents={[readyItem]} channels={CHANNELS} />);
 
+    fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+    const confirmDialog = screen.getByRole("dialog", { name: "Archive" });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+      fireEvent.click(within(confirmDialog).getByRole("button", { name: "Archive" }));
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -312,6 +298,30 @@ describe("AdminTable", () => {
     expect(screen.getByText("Empty Tags Content")).toBeDefined();
     expect(screen.getByText("Archived")).toBeDefined();
     expect(screen.getByRole("button", { name: "Unarchive" })).toBeDefined();
+  });
+
+  it("shows toast error when archive request fails without using window.alert", async () => {
+    const readyItem = {
+      ...ADMIN_CONTENTS[1],
+      id: "r-fail",
+      status: "ready" as const,
+      title: "Fail Archive",
+      archived_at: null,
+    };
+
+    vi.spyOn(api, "archiveContent").mockRejectedValue(new Error("Archive failed"));
+
+    renderWithProviders(<AdminTable initialContents={[readyItem]} channels={CHANNELS} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+    const confirmDialog = screen.getByRole("dialog", { name: "Archive" });
+    await act(async () => {
+      fireEvent.click(within(confirmDialog).getByRole("button", { name: "Archive" }));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(screen.getByText("Archive failed")).toBeDefined();
   });
 
   it("retries polling after a transient failure and updates the row on the next successful poll", async () => {
@@ -344,13 +354,8 @@ describe("AdminTable", () => {
         has_prev: false,
       });
 
-    render(
-      <LanguageProvider>
-        <AdminTable initialContents={[pendingItem]} channels={CHANNELS} />
-      </LanguageProvider>,
-    );
+    renderWithProviders(<AdminTable initialContents={[pendingItem]} channels={CHANNELS} />);
 
-    // 1回目: 通信失敗してもポーリングは停止しない
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000);
       await Promise.resolve();
@@ -358,7 +363,6 @@ describe("AdminTable", () => {
     expect(getSpy).toHaveBeenCalledTimes(1);
     expect(screen.getByText("Processing")).toBeDefined();
 
-    // 2回目: 再試行が成功し表示中の行が更新される
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000);
       await Promise.resolve();
@@ -378,7 +382,6 @@ describe("AdminTable", () => {
       archived_at: null,
     };
 
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     vi.spyOn(api, "archiveContent").mockResolvedValue({
       ...nullTagsItem,
       tags: null as unknown as string[],
@@ -386,14 +389,12 @@ describe("AdminTable", () => {
       updated_at: "2025-01-01T00:01:00Z",
     });
 
-    render(
-      <LanguageProvider>
-        <AdminTable initialContents={[nullTagsItem]} channels={CHANNELS} />
-      </LanguageProvider>,
-    );
+    renderWithProviders(<AdminTable initialContents={[nullTagsItem]} channels={CHANNELS} />);
 
+    fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+    const confirmDialog = screen.getByRole("dialog", { name: "Archive" });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+      fireEvent.click(within(confirmDialog).getByRole("button", { name: "Archive" }));
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -401,7 +402,6 @@ describe("AdminTable", () => {
     expect(screen.getByText("Null Tags Content")).toBeDefined();
     expect(screen.getByText("Archived")).toBeDefined();
 
-    // 再描画された行の編集画面を開いてもクラッシュせず、tags 入力が空文字になる
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     expect(screen.getByRole("dialog", { name: "Edit Content" })).toBeDefined();
     expect(screen.getByDisplayValue("Null Tags Content")).toBeDefined();

@@ -1,12 +1,18 @@
 "use client";
 
-import Carousel from "@/components/Carousel";
+import { useRouter } from "next/navigation";
 import ContentCard from "@/components/ContentCard";
-import FilterBar, { type FilterOption } from "@/components/FilterBar";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
-import type { MongoContent } from "@/lib/types";
+import type { ContentType, MongoContent } from "@/lib/types";
+import { Container, EmptyState, Grid, Page, Segmented, type SegmentOption } from "@/ui";
 
-export const CONTENT_TYPES: FilterOption[] = [
+export interface ContentFilterOption {
+  value: ContentType | "";
+  labelKey?: string;
+  label?: string;
+}
+
+export const CONTENT_TYPES: ContentFilterOption[] = [
   { value: "", labelKey: "filter.all" },
   { value: "video", label: "Video" },
   { value: "image_gallery", label: "Gallery" },
@@ -15,75 +21,48 @@ export const CONTENT_TYPES: FilterOption[] = [
 ];
 
 interface Props {
-  carouselReady: MongoContent[];
   gridItems: MongoContent[];
   currentType: string;
 }
 
-export default function HomeView({ carouselReady, gridItems, currentType }: Props) {
+export default function HomeView({ gridItems, currentType }: Props) {
+  const router = useRouter();
   const { t } = useLanguage();
 
+  const options: SegmentOption<string>[] = CONTENT_TYPES.map((opt) => ({
+    value: opt.value,
+    label: opt.labelKey ? t(opt.labelKey) : (opt.label ?? ""),
+  }));
+
+  function handleTypeChange(value: string) {
+    router.push(value ? `/?type=${encodeURIComponent(value)}` : "/");
+  }
+
   return (
-    <div>
-      {/* Carousel */}
-      {carouselReady.length > 0 && <Carousel items={carouselReady} />}
-
-      {/* Main content area */}
-      <div
-        style={{
-          maxWidth: 1280,
-          margin: "0 auto",
-          padding: "32px 24px",
-        }}
-      >
-        {/* Section header + filter */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            flexWrap: "wrap",
-            gap: 12,
-            marginBottom: 24,
-          }}
-        >
-          <h1
-            style={{
-              margin: 0,
-              fontSize: 20,
-              fontWeight: 700,
-              color: "var(--fg)",
-            }}
-          >
-            {t("home.title")}
-          </h1>
-          <FilterBar types={CONTENT_TYPES} currentType={currentType} />
-        </div>
-
+    <Page
+      title={t("home.title")}
+      titleAs="h1"
+      subtitle={`${gridItems.length} ${t("admin.itemsCount")}`}
+      headerExtra={
+        <Segmented
+          options={options}
+          value={currentType}
+          onChange={handleTypeChange}
+          label={t("home.title")}
+        />
+      }
+    >
+      <Container maxWidth="lg">
         {gridItems.length === 0 ? (
-          <div
-            style={{
-              textAlign: "center",
-              padding: "64px 0",
-              color: "var(--muted)",
-            }}
-          >
-            {t("home.noContents")}
-          </div>
+          <EmptyState>{t("home.noContents")}</EmptyState>
         ) : (
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
-              gap: 16,
-            }}
-          >
+          <Grid minColWidth={260} gap="md">
             {gridItems.map((content) => (
               <ContentCard key={content.short_id} content={content} />
             ))}
-          </div>
+          </Grid>
         )}
-      </div>
-    </div>
+      </Container>
+    </Page>
   );
 }

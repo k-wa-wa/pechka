@@ -8,12 +8,12 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./vitest.setup.ts"],
-    include: ["components/**/*.test.{ts,tsx}", "lib/**/*.test.{ts,tsx}"],
+    include: ["components/**/*.test.{ts,tsx}", "lib/**/*.test.{ts,tsx}", "ui/**/*.test.{ts,tsx}"],
     exclude: ["e2e/**/*", "node_modules/**/*", ".next/**/*"],
     coverage: {
       provider: "v8",
       reporter: ["text", "json", "html"],
-      include: ["components/**/*.{ts,tsx}", "lib/**/*.{ts,tsx}"],
+      include: ["components/**/*.{ts,tsx}", "lib/**/*.{ts,tsx}", "ui/**/*.{ts,tsx}"],
       exclude: [
         "**/*.stories.tsx",
         "**/*.test.{ts,tsx}",
