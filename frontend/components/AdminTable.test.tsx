@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as api from "@/lib/api";
 import { LanguageProvider } from "@/lib/i18n/LanguageContext";
+import { ToastProvider } from "@/lib/nuage-ui";
 import { ADMIN_CONTENTS, CHANNELS } from "@/mocks/fixtures";
 import AdminTable from "./AdminTable";
 
@@ -205,7 +206,6 @@ describe("AdminTable", () => {
       updated_at: "2025-01-01T00:00:00Z",
     };
 
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     vi.spyOn(api, "archiveContent").mockResolvedValue({
       ...readyItem,
       archived_at: "2025-01-01T00:01:00Z",
@@ -253,8 +253,9 @@ describe("AdminTable", () => {
     );
 
     const archiveButtons = screen.getAllByRole("button", { name: "Archive" });
+    fireEvent.click(archiveButtons[1]);
     await act(async () => {
-      fireEvent.click(archiveButtons[1]);
+      fireEvent.click(screen.getByRole("button", { name: "Confirm Archive" }));
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -289,7 +290,6 @@ describe("AdminTable", () => {
       archived_at: null,
     };
 
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     vi.spyOn(api, "archiveContent").mockResolvedValue({
       ...readyItem,
       tags: [],
@@ -299,12 +299,15 @@ describe("AdminTable", () => {
 
     render(
       <LanguageProvider>
-        <AdminTable initialContents={[readyItem]} channels={CHANNELS} />
+        <ToastProvider>
+          <AdminTable initialContents={[readyItem]} channels={CHANNELS} />
+        </ToastProvider>
       </LanguageProvider>,
     );
 
+    fireEvent.click(screen.getByRole("button", { name: "Archive" }));
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+      fireEvent.click(screen.getByRole("button", { name: "Confirm Archive" }));
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -312,6 +315,7 @@ describe("AdminTable", () => {
     expect(screen.getByText("Empty Tags Content")).toBeDefined();
     expect(screen.getByText("Archived")).toBeDefined();
     expect(screen.getByRole("button", { name: "Unarchive" })).toBeDefined();
+    expect(screen.getByText("Content archived")).toBeDefined();
   });
 
   it("retries polling after a transient failure and updates the row on the next successful poll", async () => {
@@ -378,7 +382,6 @@ describe("AdminTable", () => {
       archived_at: null,
     };
 
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     vi.spyOn(api, "archiveContent").mockResolvedValue({
       ...nullTagsItem,
       tags: null as unknown as string[],
@@ -392,8 +395,9 @@ describe("AdminTable", () => {
       </LanguageProvider>,
     );
 
+    fireEvent.click(screen.getByRole("button", { name: "Archive" }));
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+      fireEvent.click(screen.getByRole("button", { name: "Confirm Archive" }));
       await Promise.resolve();
       await Promise.resolve();
     });

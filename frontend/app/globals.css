@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@import "../lib/nuage-ui/styles/base.css";
+@import "../lib/nuage-ui/styles/components.css";
 
 @theme {
   --color-bg: var(--bg);
@@ -13,6 +15,8 @@
 }
 
 :root {
+  color-scheme: dark;
+
   /* ベースカラー（ダークテーマ専用） */
   --bg: #191816;
   --fg: #e8e4dc;
@@ -50,25 +54,25 @@
   /* アクセント面の上に置く文字色（背景色と同値） */
   --on-accent: var(--bg);
 
-  /* 重ね合わせ（モーダル背景・メディア上のオーバーレイ） */
-  --overlay-scrim: rgba(0, 0, 0, 0.7);
-  --overlay-scrim-light: rgba(0, 0, 0, 0.6);
-  --media-badge-bg: rgba(0, 0, 0, 0.75);
-  --card-translucent: rgba(33, 31, 28, 0.8);
-  --hero-scrim-gradient: linear-gradient(to top, rgba(25, 24, 22, 0.95) 0%, rgba(25, 24, 22, 0.3) 50%, transparent 100%);
-
-  /* 影 */
-  --shadow-color: rgba(0, 0, 0, 0.5);
-  --shadow-color-strong: rgba(0, 0, 0, 0.6);
-
-  /* メディア・文書の地色 */
-  --video-letterbox: #000;
-  --document-paper: #ffffff;
-
   /* タイポグラフィ */
   --font-sans:
     "IBM Plex Sans", "IBM Plex Sans JP", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* 文字の大きさ (規約「2.3 サイズ階層」の 5 段階) */
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 14px;
+  --text-lg: 15px;
+  --text-xl: 20px;
+
+  /* 余白 (規約「2.2 スペーシング」の 4px / 8px グリッド) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
 
   /* 角丸 */
   --radius-sm: 4px;
@@ -84,6 +88,35 @@
   --scale-button-active: 0.94;
   --scale-icon-active: 0.88;
 
+  /* ガラス・重なり・ナビモーション (@nuage/ui 拡張) */
+  --bg-glass: rgba(25, 24, 22, 0.78);
+  --glass-blur: blur(20px) saturate(1.4);
+  --overlay: rgba(0, 0, 0, 0.5);
+  --overlay-scrim: rgba(0, 0, 0, 0.7);
+  --overlay-scrim-light: rgba(0, 0, 0, 0.6);
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --shadow-color: rgba(0, 0, 0, 0.5);
+  --shadow-color-strong: rgba(0, 0, 0, 0.6);
+
+  --ease-nav: cubic-bezier(0.32, 0.72, 0, 1);
+  --duration-nav: 0.42s;
+
+  /* メディア・文書の地色・オーバーレイ (pechka 拡張) */
+  --media-badge-bg: rgba(0, 0, 0, 0.75);
+  --card-translucent: rgba(33, 31, 28, 0.8);
+  --hero-scrim-gradient: linear-gradient(to top, rgba(25, 24, 22, 0.95) 0%, rgba(25, 24, 22, 0.3) 50%, transparent 100%);
+  --video-letterbox: #000;
+  --document-paper: #ffffff;
+
+  /* 大きさ・セーフエリア */
+  --top-header-height: 60px;
+  --toolbar-height: 48px;
+  --tabbar-height: 56px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+
   /* 互換用エイリアス */
   --bg-card: var(--card);
   --text-primary: var(--fg);
@@ -91,44 +124,6 @@
   --border: var(--line);
   --tag-bg: var(--accent-emphasis);
   --tag-text: var(--accent);
-}
-
-html,
-body {
-  background-color: var(--bg);
-  color: var(--fg);
-  font-family: var(--font-sans);
-  margin: 0;
-  padding: 0;
-}
-
-* {
-  box-sizing: border-box;
-  -webkit-tap-highlight-color: transparent;
-}
-
-button:focus:not(:focus-visible),
-a:focus:not(:focus-visible),
-summary:focus:not(:focus-visible) {
-  outline: none;
-}
-
-button:focus-visible,
-a:focus-visible,
-summary:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-button {
-  touch-action: manipulation;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-a {
-  color: inherit;
-  text-decoration: none;
 }
 
 ::-webkit-scrollbar {
@@ -173,7 +168,14 @@ a {
   .carousel-content-info {
     padding: 16px 16px !important;
   }
+  .header-search-hint {
+    display: none !important;
+  }
 }
 
-
-
+@media (hover: hover) {
+  .channel-card-link:hover {
+    color: var(--accent) !important;
+    text-decoration: underline;
+  }
+}

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import Header from "@/components/Header";
 import { LanguageProvider } from "@/lib/i18n/LanguageContext";
+import { ToastProvider } from "@/lib/nuage-ui";
 
 export const metadata: Metadata = {
   title: "pechka",
@@ -22,8 +23,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="ja">
       <body>
         <LanguageProvider>
-          <Header />
-          <main style={{ minHeight: "calc(100vh - 60px)" }}>{children}</main>
+          <ToastProvider>
+            <Header />
+            <main style={{ minHeight: "calc(100vh - var(--top-header-height))" }}>{children}</main>
+          </ToastProvider>
         </LanguageProvider>
       </body>
     </html>

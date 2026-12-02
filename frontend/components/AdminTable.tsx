@@ -3,6 +3,23 @@
 import { useEffect, useRef, useState } from "react";
 import { archiveContent, getAdminContents, unarchiveContent } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import {
+  Alert,
+  Button,
+  Chip,
+  Modal,
+  SelectField,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableEmpty,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+  type Tone,
+  useOptionalToast,
+} from "@/lib/nuage-ui";
 import type { AdminContentSort, Channel, Content, ContentStatus } from "@/lib/types";
 import EditModal from "./EditModal";
 import SubtitleEditorModal from "./SubtitleEditorModal";
@@ -20,11 +37,11 @@ interface Props {
 const POLL_INTERVAL_MS = 5000;
 const IN_PROGRESS_STATUSES: ContentStatus[] = ["pending", "processing"];
 
-const STATUS_COLORS: Record<ContentStatus, { bg: string; text: string; border: string }> = {
-  pending: { bg: "var(--blocked-subtle)", text: "var(--blocked)", border: "var(--blocked-border)" },
-  processing: { bg: "var(--accent-subtle)", text: "var(--accent)", border: "var(--accent-border)" },
-  ready: { bg: "var(--success-subtle)", text: "var(--success)", border: "var(--success-border)" },
-  error: { bg: "var(--warn-subtle)", text: "var(--warn)", border: "var(--warn-border)" },
+const STATUS_TONE: Record<ContentStatus, Tone> = {
+  pending: "blocked",
+  processing: "accent",
+  ready: "success",
+  error: "warn",
 };
 
 const STATUS_LABEL: Record<ContentStatus, string> = {
@@ -52,16 +69,18 @@ export default function AdminTable({
   const [contents, setContents] = useState<Content[]>(initialContents);
   const [editingContent, setEditingContent] = useState<Content | null>(null);
   const [subtitleContent, setSubtitleContent] = useState<Content | null>(null);
+  const [confirmTarget, setConfirmTarget] = useState<Content | null>(null);
   const [archivingId, setArchivingId] = useState<string | null>(null);
+  const [archiveError, setArchiveError] = useState<string | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
   const { t, language } = useLanguage();
+  const showToast = useOptionalToast();
+
   // 編集・アーカイブ成功直後の行が、CQRS 同期前の並び替え/ページ応答やポーリング応答で古い値に巻き戻るのを防ぐため
   // 保存済み行を保持し、応答側の updated_at が保存値より新しい（ポーリングでは同等以上）ときにのみ反映する。
   const protectedSavedRef = useRef<Map<string, Content>>(new Map());
   const prevInitialContentsRef = useRef(initialContents);
 
-  // ページ送り・並び替え応答が届いてもモーダル状態を保つため、AdminTable を再マウントせず一覧だけ同期する。
-  // 保存後に遅延到着したページ応答が保存済みの同一 ID 行を古い値で上書きしないよう保護する。
   useEffect(() => {
     if (prevInitialContentsRef.current !== initialContents) {
       prevInitialContentsRef.current = initialContents;
@@ -84,8 +103,6 @@ export default function AdminTable({
 
   const hasInProgress = contents.some((c) => IN_PROGRESS_STATUSES.includes(c.status));
 
-  // Poll while any row is still converting so pending/processing rows flip to
-  // ready (or error) without requiring a manual page reload.
   useEffect(() => {
     if (!hasInProgress) return;
 
@@ -148,26 +165,42 @@ export default function AdminTable({
     onUploaded?.();
   }
 
-  async function handleToggleArchive(content: Content) {
-    const archiving = !content.archived_at;
-    const confirmMessage = archiving
-      ? t("admin.table.confirmArchive")
-      : t("admin.table.confirmUnarchive");
-    if (!window.confirm(confirmMessage)) return;
+  async function handleConfirmArchive() {
+    if (!confirmTarget) return;
+    const target = confirmTarget;
+    const archiving = !target.archived_at;
 
-    setArchivingId(content.id);
+    setArchivingId(target.id);
+    setArchiveError(null);
     try {
       const updated = archiving
-        ? await archiveContent(content.id)
-        : await unarchiveContent(content.id);
+        ? await archiveContent(target.id)
+        : await unarchiveContent(target.id);
       protectedSavedRef.current.set(updated.id, updated);
       setContents((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+      setConfirmTarget(null);
+      showToast?.(
+        archiving ? t("admin.table.archiveSuccess") : t("admin.table.unarchiveSuccess"),
+        "success",
+      );
     } catch (e) {
-      window.alert(e instanceof Error ? e.message : t("admin.table.archiveError"));
+      const msg = e instanceof Error ? e.message : t("admin.table.archiveError");
+      setArchiveError(msg);
+      showToast?.(msg, "warn");
+      setConfirmTarget(null);
     } finally {
       setArchivingId(null);
     }
   }
+
+  const sortOptions = [
+    { value: "updated_desc", label: t("admin.sort.updatedDesc") },
+    { value: "updated_asc", label: t("admin.sort.updatedAsc") },
+    { value: "created_desc", label: t("admin.sort.createdDesc") },
+    { value: "created_asc", label: t("admin.sort.createdAsc") },
+    { value: "title_asc", label: t("admin.sort.titleAsc") },
+    { value: "title_desc", label: t("admin.sort.titleDesc") },
+  ];
 
   const tableHeaders = [
     t("admin.table.colTitle"),
@@ -180,328 +213,135 @@ export default function AdminTable({
   ];
 
   return (
-    <>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: onSortChange ? "space-between" : "flex-end",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: 12,
-          marginBottom: 12,
-        }}
+    <Stack gap={3}>
+      <Stack
+        direction="row"
+        gap={3}
+        align="center"
+        justify={onSortChange ? "space-between" : "flex-end"}
+        wrap
       >
         {onSortChange && (
-          <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span style={{ fontSize: 13, color: "var(--muted)" }}>{t("admin.sort.label")}</span>
-            <select
-              value={sort ?? "updated_desc"}
-              disabled={sortDisabled}
-              onChange={(e) => onSortChange(e.target.value as AdminContentSort)}
-              style={{
-                padding: "6px 10px",
-                borderRadius: "var(--radius-md)",
-                border: "1px solid var(--line)",
-                backgroundColor: "var(--bg)",
-                color: "var(--fg)",
-                fontSize: 13,
-                cursor: sortDisabled ? "not-allowed" : "pointer",
-              }}
-            >
-              <option value="updated_desc">{t("admin.sort.updatedDesc")}</option>
-              <option value="updated_asc">{t("admin.sort.updatedAsc")}</option>
-              <option value="created_desc">{t("admin.sort.createdDesc")}</option>
-              <option value="created_asc">{t("admin.sort.createdAsc")}</option>
-              <option value="title_asc">{t("admin.sort.titleAsc")}</option>
-              <option value="title_desc">{t("admin.sort.titleDesc")}</option>
-            </select>
-          </label>
+          <SelectField
+            inline
+            fullWidth={false}
+            label={t("admin.sort.label")}
+            value={sort ?? "updated_desc"}
+            disabled={sortDisabled}
+            onChange={(e) => onSortChange(e.target.value as AdminContentSort)}
+            options={sortOptions}
+          />
         )}
-        <button
-          onClick={() => setUploadOpen(true)}
-          className="admin-btn-primary"
-          style={{
-            padding: "6px 14px",
-            borderRadius: "var(--radius-md)",
-            border: "none",
-            backgroundColor: "var(--accent)",
-            color: "var(--on-accent)",
-            cursor: "pointer",
-            fontSize: 13,
-            fontWeight: 600,
-            transition: "opacity 0.15s, transform var(--duration-release) var(--ease-spring)",
-          }}
-        >
+        <Button variant="primary" size="sm" onClick={() => setUploadOpen(true)}>
           {t("admin.table.btnUpload")}
-        </button>
-      </div>
+        </Button>
+      </Stack>
 
-      <div
-        style={{
-          overflowX: "auto",
-          border: "1px solid var(--line)",
-          borderRadius: "var(--radius-md)",
-        }}
-      >
-        <table
-          style={{
-            width: "100%",
-            borderCollapse: "collapse",
-            fontSize: 14,
-          }}
-        >
-          <thead>
-            <tr
-              style={{
-                backgroundColor: "var(--card)",
-                borderBottom: "1px solid var(--line)",
-              }}
-            >
-              {tableHeaders.map((h, idx) => (
-                <th
-                  key={idx}
-                  style={{
-                    padding: "10px 14px",
-                    textAlign: "left",
-                    color: "var(--muted)",
-                    fontWeight: 500,
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {contents.length === 0 && (
-              <tr>
-                <td
-                  colSpan={7}
-                  style={{
-                    padding: "32px",
-                    textAlign: "center",
-                    color: "var(--muted)",
-                  }}
-                >
-                  {t("admin.table.noContents")}
-                </td>
-              </tr>
-            )}
-            {contents.map((content, i) => (
-              <tr
-                key={content.id}
-                className="admin-table-row"
+      {archiveError && <Alert tone="warn">{archiveError}</Alert>}
+
+      <Table>
+        <TableHead>
+          {tableHeaders.map((h, idx) => (
+            <TableHeaderCell key={idx}>{h}</TableHeaderCell>
+          ))}
+        </TableHead>
+        <TableBody>
+          {contents.length === 0 && (
+            <TableEmpty colSpan={7}>{t("admin.table.noContents")}</TableEmpty>
+          )}
+          {contents.map((content) => (
+            <TableRow key={content.id}>
+              <TableCell
                 style={{
-                  borderBottom: i < contents.length - 1 ? "1px solid var(--line)" : "none",
-                  backgroundColor: "transparent",
-                  transition: "background 0.1s",
+                  maxWidth: 280,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
                 }}
+                title={content.title}
               >
-                {/* Title */}
-                <td
-                  style={{
-                    padding: "10px 14px",
-                    color: "var(--fg)",
-                    maxWidth: 280,
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                  title={content.title}
-                >
-                  {content.title}
-                </td>
+                {content.title}
+              </TableCell>
 
-                {/* Channel */}
-                <td style={{ padding: "10px 14px", color: "var(--muted)", whiteSpace: "nowrap" }}>
-                  <span
-                    style={{
-                      fontSize: 12,
-                      padding: "2px 8px",
-                      borderRadius: "var(--radius-sm)",
-                      backgroundColor: "var(--card)",
-                      border: "1px solid var(--line)",
-                      color: "var(--fg)",
-                    }}
-                  >
-                    {content.channel_id ?? "bluray"}
-                  </span>
-                </td>
+              <TableCell style={{ whiteSpace: "nowrap" }}>
+                <Chip tone="neutral">{content.channel_id ?? "bluray"}</Chip>
+              </TableCell>
 
-                {/* Content type */}
-                <td style={{ padding: "10px 14px", color: "var(--muted)", whiteSpace: "nowrap" }}>
-                  {CONTENT_TYPE_LABEL[content.content_type] ?? content.content_type}
-                </td>
+              <TableCell style={{ color: "var(--muted)", whiteSpace: "nowrap" }}>
+                {CONTENT_TYPE_LABEL[content.content_type] ?? content.content_type}
+              </TableCell>
 
-                {/* Status badge */}
-                <td style={{ padding: "10px 14px", whiteSpace: "nowrap" }}>
-                  <span
-                    style={{
-                      display: "inline-block",
-                      padding: "2px 8px",
-                      borderRadius: "var(--radius-sm)",
-                      fontSize: 12,
-                      fontWeight: 600,
-                      backgroundColor: STATUS_COLORS[content.status]?.bg ?? "var(--muted-subtle)",
-                      color: STATUS_COLORS[content.status]?.text ?? "var(--fg)",
-                      border: `1px solid ${STATUS_COLORS[content.status]?.border ?? "transparent"}`,
-                    }}
-                  >
+              <TableCell style={{ whiteSpace: "nowrap" }}>
+                <Stack direction="row" gap={1} align="center">
+                  <Chip tone={STATUS_TONE[content.status] ?? "neutral"}>
                     {STATUS_LABEL[content.status] ?? content.status}
-                  </span>
+                  </Chip>
                   {content.archived_at && (
-                    <span
-                      style={{
-                        display: "inline-block",
-                        marginLeft: 6,
-                        padding: "2px 8px",
-                        borderRadius: "var(--radius-sm)",
-                        fontSize: 12,
-                        fontWeight: 600,
-                        backgroundColor: "var(--muted-subtle)",
-                        color: "var(--muted)",
-                        border: "1px solid var(--muted-border)",
-                      }}
-                    >
-                      {t("admin.table.badgeArchived")}
+                    <Chip tone="neutral">{t("admin.table.badgeArchived")}</Chip>
+                  )}
+                </Stack>
+              </TableCell>
+
+              <TableCell>
+                <Stack direction="row" gap={1} wrap>
+                  {(content.tags ?? []).slice(0, 3).map((tag) => (
+                    <Chip key={tag} tone="accent-subtle">
+                      {tag}
+                    </Chip>
+                  ))}
+                  {(content.tags ?? []).length > 3 && (
+                    <span style={{ fontSize: "var(--text-xs)", color: "var(--muted)" }}>
+                      +{(content.tags ?? []).length - 3}
                     </span>
                   )}
-                </td>
+                </Stack>
+              </TableCell>
 
-                {/* Tags */}
-                <td style={{ padding: "10px 14px" }}>
-                  <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-                    {(content.tags ?? []).slice(0, 3).map((tag) => (
-                      <span
-                        key={tag}
-                        style={{
-                          fontSize: 11,
-                          padding: "1px 6px",
-                          borderRadius: "var(--radius-sm)",
-                          backgroundColor: "var(--accent-subtle)",
-                          color: "var(--accent)",
-                          border: "1px solid var(--accent-border)",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                    {(content.tags ?? []).length > 3 && (
-                      <span style={{ fontSize: 11, color: "var(--muted)" }}>
-                        +{(content.tags ?? []).length - 3}
-                      </span>
-                    )}
-                  </div>
-                </td>
+              <TableCell
+                style={{
+                  color: "var(--muted)",
+                  whiteSpace: "nowrap",
+                  fontSize: "var(--text-sm)",
+                }}
+              >
+                {new Date(content.updated_at).toLocaleDateString(
+                  language === "ja" ? "ja-JP" : "en-US",
+                  {
+                    year: "numeric",
+                    month: "2-digit",
+                    day: "2-digit",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    timeZone: "Asia/Tokyo",
+                  },
+                )}
+              </TableCell>
 
-                {/* Updated at */}
-                <td
-                  style={{
-                    padding: "10px 14px",
-                    color: "var(--muted)",
-                    whiteSpace: "nowrap",
-                    fontSize: 12,
-                  }}
-                >
-                  {new Date(content.updated_at).toLocaleDateString(
-                    language === "ja" ? "ja-JP" : "en-US",
-                    {
-                      year: "numeric",
-                      month: "2-digit",
-                      day: "2-digit",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                      timeZone: "Asia/Tokyo",
-                    },
-                  )}
-                </td>
-
-                {/* Action buttons */}
-                <td style={{ padding: "10px 14px", whiteSpace: "nowrap" }}>
-                  <button
-                    onClick={() => setEditingContent(content)}
-                    className="admin-action-btn"
-                    style={{
-                      padding: "4px 12px",
-                      borderRadius: "var(--radius-md)",
-                      border: "1px solid var(--line)",
-                      backgroundColor: "transparent",
-                      color: "var(--muted)",
-                      cursor: "pointer",
-                      fontSize: 12,
-                      transition: "all 0.15s, transform var(--duration-release) var(--ease-spring)",
-                    }}
-                  >
+              <TableCell style={{ whiteSpace: "nowrap" }}>
+                <Stack direction="row" gap={1}>
+                  <Button variant="outline" size="sm" onClick={() => setEditingContent(content)}>
                     {t("admin.table.btnEdit")}
-                  </button>
-                  <button
-                    onClick={() => setSubtitleContent(content)}
-                    className="admin-action-btn"
-                    style={{
-                      marginLeft: 6,
-                      padding: "4px 12px",
-                      borderRadius: "var(--radius-md)",
-                      border: "1px solid var(--line)",
-                      backgroundColor: "transparent",
-                      color: "var(--muted)",
-                      cursor: "pointer",
-                      fontSize: 12,
-                      transition: "all 0.15s, transform var(--duration-release) var(--ease-spring)",
-                    }}
-                  >
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => setSubtitleContent(content)}>
                     {t("admin.table.btnSubtitles")}
-                  </button>
-                  <button
-                    onClick={() => handleToggleArchive(content)}
+                  </Button>
+                  <Button
+                    variant="danger"
+                    size="sm"
                     disabled={archivingId === content.id}
-                    className="admin-action-btn admin-archive-btn"
-                    style={{
-                      marginLeft: 6,
-                      padding: "4px 12px",
-                      borderRadius: "var(--radius-md)",
-                      border: "1px solid var(--line)",
-                      backgroundColor: "transparent",
-                      color: archivingId === content.id ? "var(--muted-border)" : "var(--muted)",
-                      cursor: archivingId === content.id ? "not-allowed" : "pointer",
-                      fontSize: 12,
-                      transition: "all 0.15s, transform var(--duration-release) var(--ease-spring)",
-                    }}
+                    loading={archivingId === content.id}
+                    onClick={() => setConfirmTarget(content)}
                   >
                     {content.archived_at
                       ? t("admin.table.btnUnarchive")
                       : t("admin.table.btnArchive")}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <style>{`
-        @media (hover: hover) {
-          .admin-table-row:hover {
-            background-color: var(--card) !important;
-          }
-          .admin-action-btn:hover {
-            border-color: var(--accent) !important;
-            color: var(--accent) !important;
-          }
-          .admin-archive-btn:hover {
-            border-color: var(--warn) !important;
-            color: var(--warn) !important;
-          }
-          .admin-btn-primary:hover {
-            opacity: 0.9;
-          }
-        }
-        .admin-action-btn:active, .admin-btn-primary:active {
-          transform: scale(var(--scale-button-active));
-          transition: transform var(--duration-press) var(--ease-snappy);
-        }
-      `}</style>
+                  </Button>
+                </Stack>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
 
       {editingContent && (
         <EditModal
@@ -523,6 +363,43 @@ export default function AdminTable({
           onUploaded={handleUploaded}
         />
       )}
-    </>
+
+      <Modal
+        open={confirmTarget !== null}
+        onClose={() => setConfirmTarget(null)}
+        size="sm"
+        dismissible={archivingId === null}
+        closeLabel={t("settings.close")}
+        title={
+          confirmTarget?.archived_at ? t("admin.table.btnUnarchive") : t("admin.table.btnArchive")
+        }
+        footer={
+          <>
+            <Button
+              variant="outline"
+              onClick={() => setConfirmTarget(null)}
+              disabled={archivingId !== null}
+            >
+              {t("editModal.btnCancel")}
+            </Button>
+            <Button
+              variant={confirmTarget?.archived_at ? "primary" : "danger"}
+              loading={archivingId !== null}
+              onClick={handleConfirmArchive}
+            >
+              {confirmTarget?.archived_at
+                ? t("admin.table.confirmUnarchiveAction")
+                : t("admin.table.confirmArchiveAction")}
+            </Button>
+          </>
+        }
+      >
+        <p style={{ margin: 0, color: "var(--fg)", fontSize: "var(--text-md)", lineHeight: 1.6 }}>
+          {confirmTarget?.archived_at
+            ? t("admin.table.confirmUnarchive")
+            : t("admin.table.confirmArchive")}
+        </p>
+      </Modal>
+    </Stack>
   );
 }

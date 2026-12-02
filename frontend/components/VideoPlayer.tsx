@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { Alert, EmptyState, Segmented, Stack } from "@/lib/nuage-ui";
 import type { MongoVariant } from "@/lib/types";
 
 interface Props {
@@ -144,25 +145,19 @@ export default function VideoPlayer({ variants, shortId, hasSubtitles }: Props) 
   }, [currentVariant]);
 
   if (!masterVariant && variants.length === 0) {
-    return (
-      <div
-        style={{
-          aspectRatio: "16/9",
-          backgroundColor: "var(--bg)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          color: "var(--muted)",
-          borderRadius: "var(--radius-md)",
-        }}
-      >
-        {t("player.notFound")}
-      </div>
-    );
+    return <EmptyState>{t("player.notFound")}</EmptyState>;
   }
 
+  const qualityOptions = [
+    ...(masterVariant ? [{ value: "master", label: "Auto" }] : []),
+    ...qualityVariants.map((v) => ({
+      value: v.variant_type,
+      label: QUALITY_LABELS[v.variant_type] ?? v.variant_type,
+    })),
+  ];
+
   return (
-    <div style={{ position: "relative", width: "100%" }}>
+    <Stack gap={2}>
       <div
         style={{
           position: "relative",
@@ -200,71 +195,28 @@ export default function VideoPlayer({ variants, shortId, hasSubtitles }: Props) 
               alignItems: "center",
               justifyContent: "center",
               backgroundColor: "var(--overlay-scrim)",
-              color: "var(--warn)",
-              fontSize: 14,
-              textAlign: "center",
-              padding: 16,
+              padding: "var(--space-4)",
             }}
           >
-            {error}
+            <Alert tone="warn">{error}</Alert>
           </div>
         )}
       </div>
 
       {/* Quality selector */}
-      {(masterVariant || qualityVariants.length > 0) && (
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            marginTop: 8,
-          }}
-        >
-          <span style={{ fontSize: 13, color: "var(--muted)" }}>{t("player.quality")}</span>
-          <div style={{ display: "flex", gap: 4 }}>
-            {masterVariant && (
-              <button
-                onClick={() => handleVariantChange("master")}
-                style={{
-                  padding: "4px 10px",
-                  borderRadius: "var(--radius-sm)",
-                  border: "1px solid",
-                  borderColor: selectedVariant === "master" ? "var(--accent)" : "var(--line)",
-                  backgroundColor:
-                    selectedVariant === "master" ? "var(--accent-emphasis)" : "transparent",
-                  color: selectedVariant === "master" ? "var(--accent)" : "var(--muted)",
-                  cursor: "pointer",
-                  fontSize: 12,
-                  transition: "all 0.15s",
-                }}
-              >
-                Auto
-              </button>
-            )}
-            {qualityVariants.map((v) => (
-              <button
-                key={v.variant_type}
-                onClick={() => handleVariantChange(v.variant_type)}
-                style={{
-                  padding: "4px 10px",
-                  borderRadius: "var(--radius-sm)",
-                  border: "1px solid",
-                  borderColor: selectedVariant === v.variant_type ? "var(--accent)" : "var(--line)",
-                  backgroundColor:
-                    selectedVariant === v.variant_type ? "var(--accent-emphasis)" : "transparent",
-                  color: selectedVariant === v.variant_type ? "var(--accent)" : "var(--muted)",
-                  cursor: "pointer",
-                  fontSize: 12,
-                  transition: "all 0.15s",
-                }}
-              >
-                {QUALITY_LABELS[v.variant_type] ?? v.variant_type}
-              </button>
-            ))}
-          </div>
-        </div>
+      {qualityOptions.length > 0 && (
+        <Stack direction="row" gap={2} align="center" wrap>
+          <span style={{ fontSize: "var(--text-sm)", color: "var(--muted)" }}>
+            {t("player.quality")}
+          </span>
+          <Segmented
+            label={t("player.quality")}
+            options={qualityOptions}
+            value={selectedVariant}
+            onChange={handleVariantChange}
+          />
+        </Stack>
       )}
-    </div>
+    </Stack>
   );
 }

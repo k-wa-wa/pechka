@@ -51,6 +51,7 @@ interface UseDialogA11yOptions {
   dialogRef: RefObject<HTMLElement | null>;
   onClose: () => void;
   closeDisabled?: boolean;
+  initialFocusRef?: RefObject<HTMLElement | null>;
 }
 
 /**
@@ -61,6 +62,7 @@ export function useDialogA11y({
   dialogRef,
   onClose,
   closeDisabled = false,
+  initialFocusRef,
 }: UseDialogA11yOptions): void {
   const onCloseRef = useRef(onClose);
   const closeDisabledRef = useRef(closeDisabled);
@@ -75,7 +77,7 @@ export function useDialogA11y({
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
     const focusables = getFocusableElements(dialog);
-    const initialTarget = focusables[0] ?? dialog;
+    const initialTarget = initialFocusRef?.current ?? focusables[0] ?? dialog;
     initialTarget.focus();
 
     function handleKeyDown(e: KeyboardEvent) {
@@ -133,5 +135,5 @@ export function useDialogA11y({
         previousActive.focus();
       }
     };
-  }, [dialogRef]);
+  }, [dialogRef, initialFocusRef]);
 }

@@ -1,7 +1,9 @@
 "use client";
 
+import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Chip, IconButton, Stack } from "@/lib/nuage-ui";
 import { getPlaceholderUrl, getThumbnailUrl } from "@/lib/thumbnail";
 import type { ContentType, MongoContent } from "@/lib/types";
 
@@ -42,7 +44,6 @@ function CarouselSlideImage({ item }: { item: MongoContent }) {
 
   return (
     <>
-      {/* Background placeholder */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={placeholderUrl}
@@ -55,7 +56,6 @@ function CarouselSlideImage({ item }: { item: MongoContent }) {
           display: "block",
         }}
       />
-      {/* Thumbnail image (only visible after onLoad to prevent broken icon exposure) */}
       {thumbnailUrl && (
         /* eslint-disable-next-line @next/next/no-img-element */
         <img
@@ -166,7 +166,6 @@ export default function Carousel({ items }: Props) {
       onTouchEnd={handleTouchEnd}
       style={{ position: "relative", width: "100%", overflow: "hidden", touchAction: "pan-y" }}
     >
-      {/* Main slide */}
       <Link
         href={`/contents/${item.short_id}`}
         onClick={handleLinkClick}
@@ -204,7 +203,6 @@ export default function Carousel({ items }: Props) {
             );
           })}
 
-          {/* Gradient overlay */}
           <div
             style={{
               position: "absolute",
@@ -214,7 +212,6 @@ export default function Carousel({ items }: Props) {
             }}
           />
 
-          {/* Content info overlay */}
           <div
             className="carousel-content-info"
             style={{
@@ -225,65 +222,48 @@ export default function Carousel({ items }: Props) {
               zIndex: 2,
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-              <span
+            <Stack gap={2}>
+              <Stack direction="row" gap={2} align="center">
+                <Chip tone="accent">{CONTENT_TYPE_LABEL[item.content_type]}</Chip>
+                {item.duration_seconds != null && (
+                  <span style={{ fontSize: "var(--text-sm)", color: "var(--muted)" }}>
+                    {formatDuration(item.duration_seconds)}
+                  </span>
+                )}
+              </Stack>
+              <h2
                 style={{
-                  fontSize: 11,
-                  padding: "2px 8px",
-                  borderRadius: "var(--radius-sm)",
-                  backgroundColor: "var(--accent-emphasis)",
-                  color: "var(--accent)",
-                  border: "1px solid var(--accent-border)",
+                  margin: 0,
+                  fontSize: "clamp(16px, 3vw, 24px)",
+                  fontWeight: 700,
+                  color: "var(--fg)",
+                  lineHeight: 1.3,
+                  textShadow: "0 1px 4px var(--shadow-color-strong)",
                 }}
               >
-                {CONTENT_TYPE_LABEL[item.content_type]}
-              </span>
-              {item.duration_seconds != null && (
-                <span style={{ fontSize: 13, color: "var(--muted)" }}>
-                  {formatDuration(item.duration_seconds)}
-                </span>
+                {item.title}
+              </h2>
+              {item.tags.length > 0 && (
+                <Stack direction="row" gap={2} wrap>
+                  {item.tags.slice(0, 4).map((tag) => (
+                    <Chip key={tag} tone="accent-subtle">
+                      {tag}
+                    </Chip>
+                  ))}
+                </Stack>
               )}
-            </div>
-            <h2
-              style={{
-                margin: 0,
-                fontSize: "clamp(16px, 3vw, 24px)",
-                fontWeight: 700,
-                color: "var(--fg)",
-                lineHeight: 1.3,
-                textShadow: "0 1px 4px var(--shadow-color-strong)",
-              }}
-            >
-              {item.title}
-            </h2>
-            {item.tags.length > 0 && (
-              <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
-                {item.tags.slice(0, 4).map((tag) => (
-                  <span
-                    key={tag}
-                    style={{
-                      fontSize: 11,
-                      padding: "2px 6px",
-                      borderRadius: "var(--radius-sm)",
-                      backgroundColor: "var(--accent-subtle)",
-                      color: "var(--accent)",
-                      border: "1px solid var(--accent-border)",
-                    }}
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            )}
+            </Stack>
           </div>
         </div>
       </Link>
 
-      {/* Navigation buttons & controls */}
       {items.length > 1 && (
         <>
-          <button
+          <IconButton
+            label="Previous"
             className="carousel-arrow"
+            variant="outline"
+            icon={<ChevronLeft size={16} aria-hidden="true" />}
             onClick={(e) => {
               e.preventDefault();
               prev();
@@ -294,34 +274,15 @@ export default function Carousel({ items }: Props) {
               top: "50%",
               transform: "translateY(-50%)",
               backgroundColor: "var(--card-translucent)",
-              border: "1px solid var(--line)",
-              borderRadius: "50%",
-              width: 36,
-              height: 36,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: "pointer",
-              color: "var(--fg)",
+              borderRadius: "var(--radius-full)",
               zIndex: 3,
-              transition:
-                "background-color 0.15s, border-color 0.15s, transform var(--duration-release) var(--ease-spring)",
             }}
-            aria-label="Previous"
-          >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <polyline points="15 18 9 12 15 6" />
-            </svg>
-          </button>
-          <button
+          />
+          <IconButton
+            label="Next"
             className="carousel-arrow"
+            variant="outline"
+            icon={<ChevronRight size={16} aria-hidden="true" />}
             onClick={(e) => {
               e.preventDefault();
               next();
@@ -332,34 +293,11 @@ export default function Carousel({ items }: Props) {
               top: "50%",
               transform: "translateY(-50%)",
               backgroundColor: "var(--card-translucent)",
-              border: "1px solid var(--line)",
-              borderRadius: "50%",
-              width: 36,
-              height: 36,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: "pointer",
-              color: "var(--fg)",
+              borderRadius: "var(--radius-full)",
               zIndex: 3,
-              transition:
-                "background-color 0.15s, border-color 0.15s, transform var(--duration-release) var(--ease-spring)",
             }}
-            aria-label="Next"
-          >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <polyline points="9 18 15 12 9 6" />
-            </svg>
-          </button>
+          />
 
-          {/* Dots & Play/Pause controls */}
           <div
             style={{
               position: "absolute",
@@ -371,38 +309,23 @@ export default function Carousel({ items }: Props) {
               zIndex: 3,
             }}
           >
-            <button
+            <IconButton
+              label={isPlaying ? "Pause slideshow" : "Start slideshow"}
+              size="sm"
+              variant="outline"
+              icon={
+                isPlaying ? (
+                  <Pause size={12} aria-hidden="true" />
+                ) : (
+                  <Play size={12} aria-hidden="true" />
+                )
+              }
               onClick={() => setIsPlaying((p) => !p)}
-              className="carousel-ctrl-btn"
               style={{
                 backgroundColor: "var(--card-translucent)",
-                border: "1px solid var(--line)",
-                borderRadius: "50%",
-                width: 24,
-                height: 24,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                cursor: "pointer",
-                color: "var(--muted)",
-                padding: 0,
-                transition:
-                  "color 0.15s, border-color 0.15s, transform var(--duration-release) var(--ease-spring)",
+                borderRadius: "var(--radius-full)",
               }}
-              aria-label={isPlaying ? "Pause slideshow" : "Start slideshow"}
-              title={isPlaying ? "Pause auto-slide" : "Start auto-slide"}
-            >
-              {isPlaying ? (
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
-                  <rect x="6" y="4" width="4" height="16" />
-                  <rect x="14" y="4" width="4" height="16" />
-                </svg>
-              ) : (
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
-                  <polygon points="5 3 19 12 5 21 5 3" />
-                </svg>
-              )}
-            </button>
+            />
 
             <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
               {items.map((_, i) => {
@@ -410,6 +333,7 @@ export default function Carousel({ items }: Props) {
                 return (
                   <button
                     key={i}
+                    type="button"
                     onClick={(e) => {
                       e.preventDefault();
                       setCurrent(i);
@@ -418,7 +342,7 @@ export default function Carousel({ items }: Props) {
                       position: "relative",
                       width: isActive ? 28 : 6,
                       height: 6,
-                      borderRadius: 3,
+                      borderRadius: "var(--radius-full)",
                       backgroundColor: "var(--line)",
                       border: "none",
                       cursor: "pointer",
@@ -435,7 +359,7 @@ export default function Carousel({ items }: Props) {
                           position: "absolute",
                           inset: 0,
                           backgroundColor: "var(--accent)",
-                          borderRadius: 3,
+                          borderRadius: "var(--radius-full)",
                           transformOrigin: "left",
                           animation: `indicator-progress ${AUTO_SLIDE_INTERVAL}ms linear`,
                           animationPlayState: isPlaying && !isHovered ? "running" : "paused",
@@ -447,19 +371,6 @@ export default function Carousel({ items }: Props) {
               })}
             </div>
           </div>
-
-          <style>{`
-            .carousel-arrow:active, .carousel-ctrl-btn:active {
-              transform: scale(var(--scale-button-active));
-              transition: transform var(--duration-press) var(--ease-snappy);
-            }
-            @media (hover: hover) {
-              .carousel-arrow:hover, .carousel-ctrl-btn:hover {
-                border-color: var(--accent);
-                color: var(--fg);
-              }
-            }
-          `}</style>
         </>
       )}
     </div>

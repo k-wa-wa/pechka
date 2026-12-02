@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { LoadingState } from "@/lib/nuage-ui";
 import type { MongoVariant } from "@/lib/types";
 
 function LoadingFallback({ textKey }: { textKey: string }) {
@@ -16,10 +17,9 @@ function LoadingFallback({ textKey }: { textKey: string }) {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        color: "var(--muted)",
       }}
     >
-      {t(textKey)}
+      <LoadingState message={t(textKey)} />
     </div>
   );
 }

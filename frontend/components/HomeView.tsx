@@ -4,6 +4,7 @@ import Carousel from "@/components/Carousel";
 import ContentCard from "@/components/ContentCard";
 import FilterBar, { type FilterOption } from "@/components/FilterBar";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { Container, EmptyState, Grid, Stack } from "@/lib/nuage-ui";
 import type { MongoContent } from "@/lib/types";
 
 export const CONTENT_TYPES: FilterOption[] = [
@@ -25,65 +26,35 @@ export default function HomeView({ carouselReady, gridItems, currentType }: Prop
 
   return (
     <div>
-      {/* Carousel */}
       {carouselReady.length > 0 && <Carousel items={carouselReady} />}
 
-      {/* Main content area */}
-      <div
-        style={{
-          maxWidth: 1280,
-          margin: "0 auto",
-          padding: "32px 24px",
-        }}
-      >
-        {/* Section header + filter */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            flexWrap: "wrap",
-            gap: 12,
-            marginBottom: 24,
-          }}
-        >
-          <h1
-            style={{
-              margin: 0,
-              fontSize: 20,
-              fontWeight: 700,
-              color: "var(--fg)",
-            }}
-          >
-            {t("home.title")}
-          </h1>
-          <FilterBar types={CONTENT_TYPES} currentType={currentType} />
-        </div>
+      <Container size="lg">
+        <Stack gap={6}>
+          <Stack direction="row" gap={3} align="center" justify="space-between" wrap>
+            <h1
+              style={{
+                margin: 0,
+                fontSize: "var(--text-xl)",
+                fontWeight: 700,
+                color: "var(--fg)",
+              }}
+            >
+              {t("home.title")}
+            </h1>
+            <FilterBar types={CONTENT_TYPES} currentType={currentType} />
+          </Stack>
 
-        {gridItems.length === 0 ? (
-          <div
-            style={{
-              textAlign: "center",
-              padding: "64px 0",
-              color: "var(--muted)",
-            }}
-          >
-            {t("home.noContents")}
-          </div>
-        ) : (
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
-              gap: 16,
-            }}
-          >
-            {gridItems.map((content) => (
-              <ContentCard key={content.short_id} content={content} />
-            ))}
-          </div>
-        )}
-      </div>
+          {gridItems.length === 0 ? (
+            <EmptyState>{t("home.noContents")}</EmptyState>
+          ) : (
+            <Grid minItemWidth={260} gap="md">
+              {gridItems.map((content) => (
+                <ContentCard key={content.short_id} content={content} />
+              ))}
+            </Grid>
+          )}
+        </Stack>
+      </Container>
     </div>
   );
 }

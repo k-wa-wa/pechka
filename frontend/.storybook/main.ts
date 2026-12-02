@@ -2,7 +2,10 @@ import type { StorybookConfig } from "@storybook/nextjs-vite";
 import { fileURLToPath } from "url";
 
 const config: StorybookConfig = {
-  stories: ["../components/**/*.stories.@(js|jsx|mjs|ts|tsx)"],
+  stories: [
+    "../components/**/*.stories.@(js|jsx|mjs|ts|tsx)",
+    "../lib/nuage-ui/**/*.stories.@(js|jsx|mjs|ts|tsx)",
+  ],
   addons: ["@storybook/addon-docs", "msw-storybook-addon"],
   framework: "@storybook/nextjs-vite",
   staticDirs: ["../public"],

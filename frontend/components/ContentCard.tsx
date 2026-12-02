@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { Card, Chip, Stack } from "@/lib/nuage-ui";
 import { getPlaceholderUrl, getThumbnailUrl } from "@/lib/thumbnail";
 import type { ContentType, MongoContent } from "@/lib/types";
 
@@ -11,62 +11,6 @@ const CONTENT_TYPE_LABEL: Record<ContentType, string> = {
   image_gallery: "Gallery",
   vr360: "VR360",
   document: "Document",
-};
-
-const _CONTENT_TYPE_ICON: Record<ContentType, React.ReactNode> = {
-  video: (
-    <svg
-      width="32"
-      height="32"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="var(--muted)"
-      strokeWidth="1.5"
-    >
-      <polygon points="5 3 19 12 5 21 5 3" />
-    </svg>
-  ),
-  image_gallery: (
-    <svg
-      width="32"
-      height="32"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="var(--muted)"
-      strokeWidth="1.5"
-    >
-      <rect x="3" y="3" width="18" height="18" rx="2" />
-      <circle cx="8.5" cy="8.5" r="1.5" />
-      <polyline points="21 15 16 10 5 21" />
-    </svg>
-  ),
-  vr360: (
-    <svg
-      width="32"
-      height="32"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="var(--muted)"
-      strokeWidth="1.5"
-    >
-      <circle cx="12" cy="12" r="10" />
-      <ellipse cx="12" cy="12" rx="10" ry="4" />
-      <line x1="12" y1="2" x2="12" y2="22" />
-    </svg>
-  ),
-  document: (
-    <svg
-      width="32"
-      height="32"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="var(--muted)"
-      strokeWidth="1.5"
-    >
-      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-      <polyline points="14 2 14 8 20 8" />
-    </svg>
-  ),
 };
 
 function formatDuration(seconds: number): string {
@@ -101,19 +45,7 @@ export default function ContentCard({ content }: Props) {
   }, [thumbnailUrl]);
 
   return (
-    <Link
-      href={`/contents/${content.short_id}`}
-      className="content-card"
-      style={{
-        display: "block",
-        backgroundColor: "var(--card)",
-        border: "1px solid var(--line)",
-        borderRadius: "var(--radius-md)",
-        overflow: "hidden",
-        transition: "border-color 0.15s, transform var(--duration-release) var(--ease-spring)",
-        cursor: "pointer",
-      }}
-    >
+    <Card href={`/contents/${content.short_id}`} padding="none" interactive>
       {/* Thumbnail */}
       <div
         style={{
@@ -127,7 +59,6 @@ export default function ContentCard({ content }: Props) {
           justifyContent: "center",
         }}
       >
-        {/* Background placeholder */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={placeholderUrl}
@@ -136,7 +67,6 @@ export default function ContentCard({ content }: Props) {
           style={{ width: "100%", height: "100%", objectFit: "cover" }}
         />
 
-        {/* Thumbnail image (only visible after onLoad to prevent broken icon exposure) */}
         {thumbnailUrl && (
           /* eslint-disable-next-line @next/next/no-img-element */
           <img
@@ -157,7 +87,6 @@ export default function ContentCard({ content }: Props) {
           />
         )}
 
-        {/* Duration badge */}
         {content.duration_seconds != null && (
           <span
             style={{
@@ -166,7 +95,7 @@ export default function ContentCard({ content }: Props) {
               right: 8,
               backgroundColor: "var(--media-badge-bg)",
               color: "var(--fg)",
-              fontSize: 12,
+              fontSize: "var(--text-sm)",
               padding: "2px 6px",
               borderRadius: "var(--radius-sm)",
               fontVariantNumeric: "tabular-nums",
@@ -176,126 +105,84 @@ export default function ContentCard({ content }: Props) {
           </span>
         )}
 
-        {/* Content type badge */}
-        <span
-          style={{
-            position: "absolute",
-            top: 8,
-            left: 8,
-            backgroundColor: "var(--accent-emphasis)",
-            color: "var(--accent)",
-            fontSize: 11,
-            padding: "2px 6px",
-            borderRadius: "var(--radius-sm)",
-            border: "1px solid var(--accent-border)",
-          }}
-        >
-          {CONTENT_TYPE_LABEL[content.content_type]}
-        </span>
+        <div style={{ position: "absolute", top: 8, left: 8 }}>
+          <Chip tone="accent">{CONTENT_TYPE_LABEL[content.content_type]}</Chip>
+        </div>
       </div>
 
       {/* Info */}
-      <div style={{ padding: "12px" }}>
-        {(content.channel_name || content.channel_id) && (
-          <div style={{ marginBottom: 4 }}>
-            <span
-              role={content.channel_id ? "link" : undefined}
-              tabIndex={content.channel_id ? 0 : undefined}
-              onClick={(e) => {
-                if (!content.channel_id) return;
-                e.preventDefault();
-                e.stopPropagation();
-                router.push(`/channels/${content.channel_id}`);
-              }}
-              onKeyDown={(e) => {
-                if (!content.channel_id) return;
-                if (e.key === "Enter" || e.key === " ") {
+      <div style={{ padding: "var(--space-3)" }}>
+        <Stack gap={2}>
+          {(content.channel_name || content.channel_id) && (
+            <div>
+              <span
+                role={content.channel_id ? "link" : undefined}
+                tabIndex={content.channel_id ? 0 : undefined}
+                onClick={(e) => {
+                  if (!content.channel_id) return;
                   e.preventDefault();
                   e.stopPropagation();
                   router.push(`/channels/${content.channel_id}`);
-                }
-              }}
-              className="channel-card-link"
-              style={{
-                fontSize: 11,
-                fontWeight: 500,
-                color: "var(--muted)",
-                display: "inline-block",
-                maxWidth: "100%",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-              }}
-            >
-              {content.channel_name || content.channel_id}
-            </span>
-          </div>
-        )}
-        <h3
-          style={{
-            margin: 0,
-            fontSize: 14,
-            fontWeight: 600,
-            color: "var(--fg)",
-            lineHeight: 1.4,
-            overflow: "hidden",
-            display: "-webkit-box",
-            WebkitLineClamp: 2,
-            WebkitBoxOrient: "vertical",
-          }}
-        >
-          {content.title}
-        </h3>
-
-        {content.tags.length > 0 && (
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              gap: 4,
-              marginTop: 8,
-            }}
-          >
-            {content.tags.slice(0, 3).map((tag) => (
-              <span
-                key={tag}
+                }}
+                onKeyDown={(e) => {
+                  if (!content.channel_id) return;
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    router.push(`/channels/${content.channel_id}`);
+                  }
+                }}
+                className="channel-card-link"
                 style={{
-                  fontSize: 11,
-                  padding: "2px 6px",
-                  borderRadius: "var(--radius-sm)",
-                  backgroundColor: "var(--accent-subtle)",
-                  color: "var(--accent)",
-                  border: "1px solid var(--accent-border)",
+                  fontSize: "var(--text-xs)",
+                  fontWeight: 500,
+                  color: "var(--muted)",
+                  display: "inline-block",
+                  maxWidth: "100%",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
                 }}
               >
-                {tag}
+                {content.channel_name || content.channel_id}
               </span>
-            ))}
-            {content.tags.length > 3 && (
-              <span style={{ fontSize: 11, color: "var(--muted)", padding: "2px 0" }}>
-                +{content.tags.length - 3}
-              </span>
-            )}
-          </div>
-        )}
-      </div>
+            </div>
+          )}
 
-      <style>{`
-        @media (hover: hover) {
-          .content-card:hover {
-            border-color: var(--accent) !important;
-            transform: translateY(-2px);
-          }
-          .channel-card-link:hover {
-            color: var(--accent) !important;
-            text-decoration: underline;
-          }
-        }
-        .content-card:active {
-          transform: scale(0.98);
-          transition: transform var(--duration-press) var(--ease-snappy);
-        }
-      `}</style>
-    </Link>
+          <h3
+            style={{
+              margin: 0,
+              fontSize: "var(--text-md)",
+              fontWeight: 600,
+              color: "var(--fg)",
+              lineHeight: 1.4,
+              overflow: "hidden",
+              display: "-webkit-box",
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: "vertical",
+            }}
+          >
+            {content.title}
+          </h3>
+
+          {content.tags.length > 0 && (
+            <Stack direction="row" gap={1} wrap>
+              {content.tags.slice(0, 3).map((tag) => (
+                <Chip key={tag} tone="accent-subtle">
+                  {tag}
+                </Chip>
+              ))}
+              {content.tags.length > 3 && (
+                <span
+                  style={{ fontSize: "var(--text-xs)", color: "var(--muted)", padding: "2px 0" }}
+                >
+                  +{content.tags.length - 3}
+                </span>
+              )}
+            </Stack>
+          )}
+        </Stack>
+      </div>
+    </Card>
   );
 }

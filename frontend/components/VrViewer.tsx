@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { EmptyState } from "@/lib/nuage-ui";
 import type { MongoVariant } from "@/lib/types";
 
 interface Props {
@@ -75,21 +76,7 @@ export default function VrViewer({ variants }: Props) {
   }, [masterVariant]);
 
   if (!masterVariant) {
-    return (
-      <div
-        style={{
-          width: "100%",
-          height: "100vh",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: "var(--bg)",
-          color: "var(--muted)",
-        }}
-      >
-        VRコンテンツが見つかりません
-      </div>
-    );
+    return <EmptyState>VRコンテンツが見つかりません</EmptyState>;
   }
 
   return (
@@ -97,7 +84,7 @@ export default function VrViewer({ variants }: Props) {
       ref={containerRef}
       style={{
         width: "100%",
-        height: "calc(100vh - 60px)",
+        height: "calc(100vh - var(--top-header-height))",
         backgroundColor: "var(--bg)",
         position: "relative",
       }}

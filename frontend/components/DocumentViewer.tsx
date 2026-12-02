@@ -3,6 +3,7 @@
 import type React from "react";
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { Alert, Button, Card, EmptyState, LoadingState } from "@/lib/nuage-ui";
 import { resolveDocumentViewerKind } from "@/lib/types";
 
 interface Props {
@@ -126,21 +127,9 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
         <span style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}>
           {lang || "text"}
         </span>
-        <button
-          type="button"
-          onClick={handleCopy}
-          style={{
-            padding: "2px 8px",
-            borderRadius: "var(--radius-sm)",
-            border: "1px solid var(--line)",
-            backgroundColor: "var(--card)",
-            color: "var(--fg)",
-            fontSize: 11,
-            cursor: "pointer",
-          }}
-        >
+        <Button type="button" size="sm" variant="outline" onClick={handleCopy}>
           {copied ? t("document.copied") : t("document.copyCode")}
-        </button>
+        </Button>
       </div>
       <pre
         style={{
@@ -462,36 +451,11 @@ export default function DocumentViewer({
   }, [viewerKind, resourceUrl, initialMarkdown, t]);
 
   if (!resourceUrl && initialMarkdown == null) {
-    return (
-      <div
-        style={{
-          width: "100%",
-          minHeight: 280,
-          backgroundColor: "var(--card)",
-          border: "1px solid var(--line)",
-          borderRadius: "var(--radius-md)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          color: "var(--muted)",
-          fontSize: 14,
-        }}
-      >
-        {t("document.notFound")}
-      </div>
-    );
+    return <EmptyState>{t("document.notFound")}</EmptyState>;
   }
 
   return (
-    <div
-      style={{
-        width: "100%",
-        backgroundColor: "var(--card)",
-        border: "1px solid var(--line)",
-        borderRadius: "var(--radius-md)",
-        overflow: "hidden",
-      }}
-    >
+    <Card padding="none">
       {/* Body */}
       {viewerKind === "pdf" && resourceUrl ? (
         <iframe
@@ -507,32 +471,16 @@ export default function DocumentViewer({
           }}
         />
       ) : loading ? (
-        <div
-          style={{
-            padding: "64px 24px",
-            textAlign: "center",
-            color: "var(--muted)",
-            fontSize: 14,
-          }}
-        >
-          {t("document.loading")}
-        </div>
+        <LoadingState message={t("document.loading")} />
       ) : error ? (
-        <div
-          style={{
-            padding: "48px 24px",
-            textAlign: "center",
-            color: "var(--warn)",
-            fontSize: 14,
-          }}
-        >
-          {error}
+        <div style={{ padding: "var(--space-6)" }}>
+          <Alert tone="warn">{error}</Alert>
         </div>
       ) : (
         <div style={{ padding: "24px 28px" }}>
           <MarkdownBody markdown={markdownText ?? ""} />
         </div>
       )}
-    </div>
+    </Card>
   );
 }
