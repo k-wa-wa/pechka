@@ -417,4 +417,57 @@ describe("AdminTable", () => {
     expect(screen.getByRole("dialog", { name: "Edit Content" })).toBeDefined();
     expect(screen.getByDisplayValue("Null Tags Content")).toBeDefined();
   });
+
+  it("renders icon action buttons with accessible labels and opens EditModal when row is clicked or activated via keyboard", () => {
+    const item = { ...ADMIN_CONTENTS[0], id: "row-1", title: "Row Tap Target" };
+    renderWithProviders(<AdminTable initialContents={[item]} channels={CHANNELS} />);
+
+    const editBtn = screen.getByRole("button", { name: "Edit" });
+    const subtitlesBtn = screen.getByRole("button", { name: "Subtitles" });
+    const archiveBtn = screen.getByRole("button", { name: "Archive" });
+    expect(editBtn.getAttribute("title")).toBe("Edit");
+    expect(subtitlesBtn.getAttribute("title")).toBe("Subtitles");
+    expect(archiveBtn.getAttribute("title")).toBe("Archive");
+    expect(editBtn.textContent).toBe("");
+
+    // 行セルのタップ/クリックで編集モーダルが開く
+    fireEvent.click(screen.getByText("Row Tap Target"));
+    expect(screen.getByRole("dialog", { name: "Edit Content" })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog", { name: "Edit Content" })).toBeNull();
+
+    // 行へのキーボード Enter / Space でも編集モーダルが開く
+    const dataRow = screen.getByText("Row Tap Target").closest("tr") as HTMLTableRowElement;
+    fireEvent.keyDown(dataRow, { key: "Enter" });
+    expect(screen.getByRole("dialog", { name: "Edit Content" })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    fireEvent.keyDown(dataRow, { key: " " });
+    expect(screen.getByRole("dialog", { name: "Edit Content" })).toBeDefined();
+  });
+
+  it("does not open EditModal when subtitle or archive icon button is clicked or activated with keyboard", () => {
+    const item = { ...ADMIN_CONTENTS[0], id: "row-stop", title: "Stop Propagation Target" };
+    renderWithProviders(<AdminTable initialContents={[item]} channels={CHANNELS} />);
+
+    // 字幕アイコンボタン押下で SubtitleEditorModal のみが開き、EditModal は開かない
+    const subtitlesBtn = screen.getByRole("button", { name: "Subtitles" });
+    fireEvent.click(subtitlesBtn);
+    expect(screen.getByRole("dialog", { name: /Subtitle|字幕/i })).toBeDefined();
+    expect(screen.queryByRole("dialog", { name: "Edit Content" })).toBeNull();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: /Subtitle|字幕/i })).toBeNull();
+
+    // アーカイブアイコンボタン押下で確認モーダルのみが開き、EditModal は開かない
+    const archiveBtn = screen.getByRole("button", { name: "Archive" });
+    fireEvent.click(archiveBtn);
+    expect(screen.getByRole("dialog", { name: "Archive" })).toBeDefined();
+    expect(screen.queryByRole("dialog", { name: "Edit Content" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    // アイコンボタン上の Enter / Space キーでも親行の EditModal が開かない
+    fireEvent.keyDown(subtitlesBtn, { key: "Enter" });
+    fireEvent.keyDown(archiveBtn, { key: " " });
+    expect(screen.queryByRole("dialog", { name: "Edit Content" })).toBeNull();
+  });
 });

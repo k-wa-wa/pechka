@@ -1,6 +1,6 @@
 "use client";
 
-import { Upload } from "lucide-react";
+import { Archive, ArchiveRestore, Captions, Pencil, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { archiveContent, getAdminContents, unarchiveContent } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
@@ -8,6 +8,7 @@ import type { AdminContentSort, Channel, Content, ContentStatus } from "@/lib/ty
 import {
   Button,
   Chip,
+  IconButton,
   Modal,
   SelectField,
   Stack,
@@ -253,7 +254,7 @@ export default function AdminTable({
             </TableRow>
           )}
           {contents.map((content) => (
-            <TableRow key={content.id}>
+            <TableRow key={content.id} onClick={() => setEditingContent(content)}>
               <TableCell className="pechka-table-title-cell" title={content.title}>
                 {content.title}
               </TableCell>
@@ -304,25 +305,55 @@ export default function AdminTable({
                 )}
               </TableCell>
 
-              <TableCell className="pechka-table-nowrap">
+              <TableCell
+                className="pechka-table-nowrap"
+                onClick={(e) => e.stopPropagation()}
+                onKeyDown={(e) => e.stopPropagation()}
+              >
                 <Stack direction="row" gap="xs">
-                  <Button size="sm" variant="secondary" onClick={() => setEditingContent(content)}>
-                    {t("admin.table.btnEdit")}
-                  </Button>
-                  <Button size="sm" variant="secondary" onClick={() => setSubtitleContent(content)}>
-                    {t("admin.table.btnSubtitles")}
-                  </Button>
-                  <Button
+                  <IconButton
                     size="sm"
-                    variant="danger"
+                    label={t("admin.table.btnEdit")}
+                    icon={<Pencil size={15} aria-hidden="true" />}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setEditingContent(content);
+                    }}
+                    onKeyDown={(e) => e.stopPropagation()}
+                  />
+                  <IconButton
+                    size="sm"
+                    label={t("admin.table.btnSubtitles")}
+                    icon={<Captions size={15} aria-hidden="true" />}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSubtitleContent(content);
+                    }}
+                    onKeyDown={(e) => e.stopPropagation()}
+                  />
+                  <IconButton
+                    size="sm"
+                    variant={content.archived_at ? "ghost" : "danger"}
+                    label={
+                      content.archived_at
+                        ? t("admin.table.btnUnarchive")
+                        : t("admin.table.btnArchive")
+                    }
+                    icon={
+                      content.archived_at ? (
+                        <ArchiveRestore size={15} aria-hidden="true" />
+                      ) : (
+                        <Archive size={15} aria-hidden="true" />
+                      )
+                    }
                     disabled={archivingId === content.id}
                     loading={archivingId === content.id}
-                    onClick={() => setConfirmTarget(content)}
-                  >
-                    {content.archived_at
-                      ? t("admin.table.btnUnarchive")
-                      : t("admin.table.btnArchive")}
-                  </Button>
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setConfirmTarget(content);
+                    }}
+                    onKeyDown={(e) => e.stopPropagation()}
+                  />
                 </Stack>
               </TableCell>
             </TableRow>

@@ -47,7 +47,8 @@ interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   /** 読み上げ用の名前 (必須) */
   label: string;
   icon: ReactNode;
-  variant?: "ghost" | "filled";
+  variant?: "ghost" | "filled" | "danger";
+  size?: "sm" | "md";
   loading?: boolean;
 }
 
@@ -56,6 +57,7 @@ export function IconButton({
   label,
   icon,
   variant = "ghost",
+  size = "md",
   loading = false,
   disabled,
   className,
@@ -69,11 +71,12 @@ export function IconButton({
       title={label}
       className={`nui-icon-button nui-pressable ${className ?? ""}`.trim()}
       data-variant={variant}
+      data-size={size}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       {...rest}
     >
-      {loading ? <Spinner size={16} /> : icon}
+      {loading ? <Spinner size={size === "sm" ? 14 : 16} /> : icon}
     </button>
   );
 }

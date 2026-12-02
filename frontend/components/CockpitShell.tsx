@@ -12,10 +12,12 @@ import {
   ListItem,
   ListSection,
   Page,
+  ScrollChromeProvider,
   SplitView,
   TabBar,
   type TabBarItem,
   useIsWide,
+  useScrollChrome,
 } from "@/ui";
 import SearchModal from "./SearchModal";
 import SearchPanel from "./SearchPanel";
@@ -51,11 +53,20 @@ interface CockpitShellProps {
  * - PC・タブレット幅: SplitView で左サイドバーにナビ＋チャンネル一覧を常駐し、右にページを表示。
  * - スマホ幅: 下部フローティング TabBar（ホーム / 検索 / 管理 / 設定）を出し、下層画面では隠す。
  */
-export default function CockpitShell({ children, initialChannels }: CockpitShellProps) {
+export default function CockpitShell(props: CockpitShellProps) {
+  return (
+    <ScrollChromeProvider>
+      <CockpitShellInner {...props} />
+    </ScrollChromeProvider>
+  );
+}
+
+function CockpitShellInner({ children, initialChannels }: CockpitShellProps) {
   const pathname = usePathname() ?? "/";
   const router = useRouter();
   const isWide = useIsWide();
   const { t } = useLanguage();
+  const { resetBars } = useScrollChrome();
 
   const [channels, setChannels] = useState<Channel[]>(initialChannels ?? []);
   const [loadingChannels, setLoadingChannels] = useState(initialChannels === undefined);
@@ -114,6 +125,12 @@ export default function CockpitShell({ children, initialChannels }: CockpitShell
       setMobileTab(null);
     }
   }, [isWide]);
+
+  // オーバーレイの開閉・切り替え時に隠れていたバーを復帰させる
+  useEffect(() => {
+    void mobileTab;
+    resetBars();
+  }, [mobileTab, resetBars]);
 
   const isTopRoute = pathname === "/" || pathname === "/admin";
   const showTabBar = isTopRoute || mobileTab !== null;
@@ -216,7 +233,7 @@ export default function CockpitShell({ children, initialChannels }: CockpitShell
 
       {!isWide && mobileTab === "search" && (
         <div className="pechka-cockpit-mobile-overlay">
-          <Page title={t("header.search")}>
+          <Page title={t("header.search")} autoHideBars>
             <Container maxWidth="md">
               <SearchPanel onSelectResult={() => setMobileTab(null)} />
             </Container>
@@ -226,13 +243,13 @@ export default function CockpitShell({ children, initialChannels }: CockpitShell
 
       {!isWide && mobileTab === "settings" && (
         <div className="pechka-cockpit-mobile-overlay">
-          <Page title={t("settings.title")}>
+          <Page title={t("settings.title")} autoHideBars>
             <SettingsPanel />
           </Page>
         </div>
       )}
 
-      {showTabBar && <TabBar items={tabItems} className="nui-tabbar-mobile-only" />}
+      {showTabBar && <TabBar items={tabItems} className="nui-tabbar-mobile-only" autoHide />}
 
       <SearchModal isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
       <SettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />

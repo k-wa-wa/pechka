@@ -42,6 +42,7 @@ export default function ChannelView({ channel, contents, currentType }: Props) {
     <Page
       title={channel.name}
       subtitle={channel.id}
+      autoHideBars
       start={<BackButton fallbackHref="/" label={t("nav.home")} />}
       end={
         <Chip tone="accent">

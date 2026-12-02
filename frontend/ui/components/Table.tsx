@@ -1,6 +1,22 @@
 "use client";
 
-import type { HTMLAttributes, ReactNode, TdHTMLAttributes, ThHTMLAttributes } from "react";
+import type {
+  HTMLAttributes,
+  KeyboardEvent,
+  MouseEvent,
+  ReactNode,
+  TdHTMLAttributes,
+  ThHTMLAttributes,
+} from "react";
+
+const INTERACTIVE_DESCENDANT_SELECTOR =
+  'button, a, input, select, textarea, [role="button"], [role="link"]';
+
+function isFromNestedInteractive(target: EventTarget | null, currentTarget: EventTarget): boolean {
+  if (!(target instanceof Element)) return false;
+  const interactive = target.closest(INTERACTIVE_DESCENDANT_SELECTOR);
+  return interactive !== null && interactive !== currentTarget;
+}
 
 export function Table({ children, className }: { children: ReactNode; className?: string }) {
   return (
@@ -18,9 +34,41 @@ export function TableBody({ children }: { children: ReactNode }) {
   return <tbody className="nui-table-body">{children}</tbody>;
 }
 
-export function TableRow({ children, className, ...rest }: HTMLAttributes<HTMLTableRowElement>) {
+export function TableRow({
+  children,
+  className,
+  onClick,
+  onKeyDown,
+  tabIndex,
+  ...rest
+}: HTMLAttributes<HTMLTableRowElement>) {
+  const isClickable = typeof onClick === "function";
+
+  const handleClick = (e: MouseEvent<HTMLTableRowElement>) => {
+    if (!isClickable) return;
+    if (isFromNestedInteractive(e.target, e.currentTarget)) return;
+    onClick(e);
+  };
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLTableRowElement>) => {
+    onKeyDown?.(e);
+    if (e.defaultPrevented || !isClickable) return;
+    if (isFromNestedInteractive(e.target, e.currentTarget)) return;
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      e.currentTarget.click();
+    }
+  };
+
   return (
-    <tr className={`nui-table-row ${className ?? ""}`.trim()} {...rest}>
+    <tr
+      className={`nui-table-row ${className ?? ""}`.trim()}
+      data-clickable={isClickable ? "true" : undefined}
+      tabIndex={tabIndex ?? (isClickable ? 0 : undefined)}
+      onClick={isClickable ? handleClick : undefined}
+      onKeyDown={isClickable || onKeyDown ? handleKeyDown : undefined}
+      {...rest}
+    >
       {children}
     </tr>
   );

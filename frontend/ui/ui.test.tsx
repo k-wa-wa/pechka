@@ -2,17 +2,22 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   Alert,
+  type AutoHideScrollState,
   BackButton,
   Button,
   Card,
   Chip,
+  evaluateAutoHideScroll,
   FileField,
+  INITIAL_AUTO_HIDE_SCROLL_STATE,
   ListItem,
   ListSection,
   Modal,
   NavigationHistoryProvider,
+  Page,
   Pagination,
   ProgressBar,
+  ScrollChromeProvider,
   Segmented,
   SelectField,
   SplitView,
@@ -313,5 +318,174 @@ describe("@/ui components", () => {
     expect(screen.getByText("3")).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: /Admin/ }));
     expect(onSelectTab).toHaveBeenCalledTimes(1);
+  });
+
+  it("evaluates scroll auto-hide state with hysteresis and bounce guards", () => {
+    let state: AutoHideScrollState = INITIAL_AUTO_HIDE_SCROLL_STATE;
+    const base = { scrollHeight: 1200, clientHeight: 400, minHideScrollTop: 48 };
+
+    // 浅い位置（48px 未満）では下スクロールしても隠れない
+    state = evaluateAutoHideScroll(state, { ...base, scrollTop: 45 });
+    expect(state.hidden).toBe(false);
+
+    // 48px を越えても直近基準（45）から 16px 未満の移動では隠れない
+    state = evaluateAutoHideScroll(state, { ...base, scrollTop: 55 });
+    expect(state.hidden).toBe(false);
+
+    // 閾値以上に下スクロールすると隠れる
+    state = evaluateAutoHideScroll(state, { ...base, scrollTop: 80 });
+    expect(state.hidden).toBe(true);
+
+    // わずかな上方向ブレ（16px 未満）では復帰しない
+    state = evaluateAutoHideScroll(state, { ...base, scrollTop: 70 });
+    expect(state.hidden).toBe(true);
+
+    // 16px 以上の上スクロールで復帰する
+    state = evaluateAutoHideScroll(state, { ...base, scrollTop: 50 });
+    expect(state.hidden).toBe(false);
+
+    // 最下部までスクロールして隠れた後、iOS バウンス（maxScrollTop 超過→跳ね返り）でチラつかない
+    state = evaluateAutoHideScroll(state, { ...base, scrollTop: 200 });
+    expect(state.hidden).toBe(true);
+    state = evaluateAutoHideScroll(state, { ...base, scrollTop: 800 });
+    expect(state.hidden).toBe(true);
+    state = evaluateAutoHideScroll(state, { ...base, scrollTop: 840 });
+    expect(state.hidden).toBe(true);
+    state = evaluateAutoHideScroll(state, { ...base, scrollTop: 792 });
+    expect(state.hidden).toBe(true);
+
+    // 最上部（scrollTop <= 0）や負のバウンスでは確実に表示に戻る
+    state = evaluateAutoHideScroll(state, { ...base, scrollTop: -12 });
+    expect(state.hidden).toBe(false);
+    state = evaluateAutoHideScroll(state, { ...base, scrollTop: 10 });
+    expect(state.hidden).toBe(false);
+  });
+
+  it("hides opted-in Page Toolbar and TabBar on scroll while keeping non-opted Page and Page footer visible", () => {
+    const { container, rerender } = render(
+      <ScrollChromeProvider>
+        <div data-testid="sidebar">
+          <Page title="Sidebar Fixed">
+            <div>Sidebar Content</div>
+          </Page>
+        </div>
+        <div data-testid="main">
+          <Page title="Main Scrollable" autoHideBars footer={<div>Input Footer</div>}>
+            <div>Long Main Content</div>
+          </Page>
+        </div>
+        <TabBar
+          autoHide
+          items={[
+            { key: "home", label: "Home", icon: <span>H</span>, active: true, onSelect: vi.fn() },
+          ]}
+        />
+      </ScrollChromeProvider>,
+    );
+
+    const sidebarToolbar = container.querySelector('[data-testid="sidebar"] .nui-toolbar');
+    const mainBody = container.querySelector('[data-testid="main"] .nui-page-body') as HTMLElement;
+    const mainToolbar = container.querySelector('[data-testid="main"] .nui-toolbar');
+    const mainFooter = container.querySelector('[data-testid="main"] .nui-page-footer');
+    const tabbar = container.querySelector(".nui-tabbar");
+
+    expect(sidebarToolbar?.getAttribute("data-hidden")).toBe("false");
+    expect(mainToolbar?.getAttribute("data-hidden")).toBe("false");
+    expect(tabbar?.getAttribute("data-hidden")).toBe("false");
+    expect(mainFooter?.textContent).toBe("Input Footer");
+
+    Object.defineProperty(mainBody, "scrollHeight", { configurable: true, value: 1200 });
+    Object.defineProperty(mainBody, "clientHeight", { configurable: true, value: 400 });
+
+    // 下スクロールでメイン Toolbar と TabBar が隠れ、サイドバー Toolbar と Page footer は維持される
+    Object.defineProperty(mainBody, "scrollTop", {
+      configurable: true,
+      writable: true,
+      value: 120,
+    });
+    fireEvent.scroll(mainBody);
+    expect(mainToolbar?.getAttribute("data-hidden")).toBe("true");
+    expect(tabbar?.getAttribute("data-hidden")).toBe("true");
+    expect(sidebarToolbar?.getAttribute("data-hidden")).toBe("false");
+    expect(mainFooter?.getAttribute("data-hidden")).toBeNull();
+
+    // 上スクロールで両方元に戻る
+    mainBody.scrollTop = 90;
+    fireEvent.scroll(mainBody);
+    expect(mainToolbar?.getAttribute("data-hidden")).toBe("false");
+    expect(tabbar?.getAttribute("data-hidden")).toBe("false");
+
+    // 再度隠したあと、ルート遷移（pathname 変化）で元に戻る
+    mainBody.scrollTop = 200;
+    fireEvent.scroll(mainBody);
+    expect(mainToolbar?.getAttribute("data-hidden")).toBe("true");
+    expect(tabbar?.getAttribute("data-hidden")).toBe("true");
+
+    navMocks.pathname = "/admin";
+    rerender(
+      <ScrollChromeProvider>
+        <div data-testid="sidebar">
+          <Page title="Sidebar Fixed">
+            <div>Sidebar Content</div>
+          </Page>
+        </div>
+        <div data-testid="main">
+          <Page title="Main Scrollable" autoHideBars footer={<div>Input Footer</div>}>
+            <div>Long Main Content</div>
+          </Page>
+        </div>
+        <TabBar
+          autoHide
+          items={[
+            { key: "home", label: "Home", icon: <span>H</span>, active: true, onSelect: vi.fn() },
+          ]}
+        />
+      </ScrollChromeProvider>,
+    );
+    expect(mainToolbar?.getAttribute("data-hidden")).toBe("false");
+    expect(tabbar?.getAttribute("data-hidden")).toBe("false");
+  });
+
+  it("supports clickable TableRow via click and keyboard while ignoring nested interactive controls", () => {
+    const onRowClick = vi.fn();
+    const onInnerClick = vi.fn();
+
+    render(
+      <Table>
+        <TableBody>
+          <TableRow onClick={onRowClick}>
+            <TableCell>Row Title</TableCell>
+            <TableCell>
+              <button type="button" onClick={onInnerClick}>
+                Inner Action
+              </button>
+            </TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>,
+    );
+
+    const row = screen.getByRole("row");
+    expect(row.getAttribute("data-clickable")).toBe("true");
+    expect(row.getAttribute("tabindex")).toBe("0");
+
+    fireEvent.click(screen.getByText("Row Title"));
+    expect(onRowClick).toHaveBeenCalledTimes(1);
+
+    fireEvent.keyDown(row, { key: "Enter" });
+    expect(onRowClick).toHaveBeenCalledTimes(2);
+
+    fireEvent.keyDown(row, { key: " " });
+    expect(onRowClick).toHaveBeenCalledTimes(3);
+
+    // 内側の button でのクリック・Enter/Space では親行の onClick が二重発火しない
+    const innerBtn = screen.getByRole("button", { name: "Inner Action" });
+    fireEvent.click(innerBtn);
+    expect(onInnerClick).toHaveBeenCalledTimes(1);
+    expect(onRowClick).toHaveBeenCalledTimes(3);
+
+    fireEvent.keyDown(innerBtn, { key: "Enter" });
+    fireEvent.keyDown(innerBtn, { key: " " });
+    expect(onRowClick).toHaveBeenCalledTimes(3);
   });
 });

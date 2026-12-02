@@ -22,6 +22,7 @@ export default function ContentDetailView({ content, variants }: Props) {
   return (
     <Page
       title={content.channel_name || content.channel_id || "pechka"}
+      autoHideBars
       start={<BackButton fallbackHref={fallbackHref} label={t("nav.home")} />}
     >
       <Container maxWidth={isVr ? "lg" : "md"}>

@@ -116,6 +116,7 @@ export default function AdminView({
     <Page
       title={t("admin.title")}
       titleAs="h1"
+      autoHideBars
       end={
         <Chip>
           {currentTotal} {t("admin.itemsCount")}

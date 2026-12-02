@@ -35,13 +35,22 @@ export { Toolbar } from "./components/Toolbar";
 export { BackButton } from "./navigation/BackButton";
 export { NavigationHistoryProvider, useNavigationHistory } from "./navigation/NavigationHistory";
 export {
+  type AutoHideScrollMetrics,
+  type AutoHideScrollState,
+  evaluateAutoHideScroll,
+  INITIAL_AUTO_HIDE_SCROLL_STATE,
+  type ScrollChromeContextValue,
+  ScrollChromeProvider,
+  useScrollChrome,
+} from "./navigation/ScrollChrome";
+export {
   DEFAULT_ASIDE_WIDTH,
   MAX_ASIDE_WIDTH,
   MIN_ASIDE_WIDTH,
   SplitView,
   type SplitViewProps,
 } from "./navigation/SplitView";
-export { TabBar, type TabBarItem } from "./navigation/TabBar";
+export { TabBar, type TabBarItem, type TabBarProps } from "./navigation/TabBar";
 export { AppShell } from "./shell/AppShell";
 export {
   useIsStandalone,

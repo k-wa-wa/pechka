@@ -1,6 +1,21 @@
 "use client";
 
-import type { ReactNode, Ref, UIEventHandler } from "react";
+import {
+  type ReactNode,
+  type Ref,
+  type UIEvent,
+  type UIEventHandler,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import {
+  type AutoHideScrollState,
+  evaluateAutoHideScroll,
+  INITIAL_AUTO_HIDE_SCROLL_STATE,
+  useOptionalScrollChrome,
+} from "../navigation/ScrollChrome";
 import { LoadingState } from "./Spinner";
 import { Toolbar } from "./Toolbar";
 
@@ -19,6 +34,8 @@ interface PageProps {
   /** 読み込み中のとき本文の代わりに中央スピナーを出す */
   loading?: boolean;
   loadingMessage?: ReactNode;
+  /** スクロール方向に応じて Toolbar（および ScrollChromeProvider 配下の TabBar）を上下に収納する */
+  autoHideBars?: boolean;
   children: ReactNode;
   scrollRef?: Ref<HTMLDivElement>;
   onScroll?: UIEventHandler<HTMLDivElement>;
@@ -39,21 +56,93 @@ export function Page({
   footer,
   loading = false,
   loadingMessage,
+  autoHideBars = false,
   children,
   scrollRef,
   onScroll,
   className,
 }: PageProps) {
+  const scrollChrome = useOptionalScrollChrome();
+  const [localBarsHidden, setLocalBarsHidden] = useState(false);
+  const toolbarRef = useRef<HTMLElement | null>(null);
+  const scrollStateRef = useRef<AutoHideScrollState>(INITIAL_AUTO_HIDE_SCROLL_STATE);
+
+  const barsHidden = autoHideBars
+    ? scrollChrome
+      ? scrollChrome.barsHidden
+      : localBarsHidden
+    : false;
+
+  const setBarsHidden = useCallback(
+    (nextHidden: boolean) => {
+      if (!autoHideBars) return;
+      if (scrollChrome) {
+        scrollChrome.setBarsHidden(nextHidden);
+      } else {
+        setLocalBarsHidden(nextHidden);
+      }
+    },
+    [autoHideBars, scrollChrome],
+  );
+
+  // 外部（ルート遷移等）でバーが再表示された際や autoHideBars 無効化時はスクロール追跡状態を同期する
+  useEffect(() => {
+    if (!autoHideBars) {
+      scrollStateRef.current = INITIAL_AUTO_HIDE_SCROLL_STATE;
+      setLocalBarsHidden(false);
+      return;
+    }
+    if (!barsHidden && scrollStateRef.current.hidden) {
+      scrollStateRef.current = {
+        ...scrollStateRef.current,
+        anchorTop: scrollStateRef.current.lastScrollTop,
+        direction: null,
+        hidden: false,
+      };
+    }
+  }, [autoHideBars, barsHidden]);
+
+  const handleScroll: UIEventHandler<HTMLDivElement> = useCallback(
+    (e: UIEvent<HTMLDivElement>) => {
+      onScroll?.(e);
+      if (!autoHideBars) return;
+
+      const el = e.currentTarget;
+      const toolbarHeight = toolbarRef.current?.offsetHeight ?? 0;
+      const next = evaluateAutoHideScroll(scrollStateRef.current, {
+        scrollTop: el.scrollTop,
+        scrollHeight: el.scrollHeight,
+        clientHeight: el.clientHeight,
+        minHideScrollTop: toolbarHeight,
+      });
+      scrollStateRef.current = next;
+      if (next.hidden !== barsHidden) {
+        setBarsHidden(next.hidden);
+      }
+    },
+    [autoHideBars, barsHidden, onScroll, setBarsHidden],
+  );
+
+  const handleToolbarFocus = useCallback(() => {
+    if (autoHideBars && barsHidden) {
+      setBarsHidden(false);
+    }
+  }, [autoHideBars, barsHidden, setBarsHidden]);
+
   return (
     <div className={`nui-page ${className ?? ""}`.trim()}>
-      <div ref={scrollRef} className="nui-page-body nui-scroll" onScroll={onScroll}>
+      <div ref={scrollRef} className="nui-page-body nui-scroll" onScroll={handleScroll}>
         <Toolbar
+          toolbarRef={toolbarRef}
           title={title}
           titleAs={titleAs}
           subtitle={subtitle}
           start={start}
           end={end}
           extra={headerExtra}
+          autoHide={autoHideBars}
+          hidden={barsHidden}
+          onFocus={handleToolbarFocus}
         />
         <div className="nui-page-content">
           {loading ? <LoadingState message={loadingMessage} fill /> : children}

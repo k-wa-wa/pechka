@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "@/lib/api";
 import { LanguageProvider } from "@/lib/i18n/LanguageContext";
 import { ADMIN_CONTENTS, CHANNELS } from "@/mocks/fixtures";
-import { ToastProvider } from "@/ui";
+import { Page, ToastProvider } from "@/ui";
 import CockpitShell from "./CockpitShell";
 import EditModal from "./EditModal";
 
@@ -286,5 +286,57 @@ describe("CockpitShell", () => {
       vi.useRealTimers();
       global.fetch = originalFetch;
     }
+  });
+
+  it("hides main Page Toolbar and mobile TabBar on scroll while keeping sidebar Page Toolbar fixed, and restores on route change", () => {
+    const { container, rerender } = render(
+      <LanguageProvider>
+        <ToastProvider>
+          <CockpitShell initialChannels={CHANNELS}>
+            <Page title="Main View" autoHideBars>
+              <div>Scrollable Body</div>
+            </Page>
+          </CockpitShell>
+        </ToastProvider>
+      </LanguageProvider>,
+    );
+
+    const sidebarToolbar = container.querySelector(".nui-split-sidebar .nui-toolbar");
+    const mainBody = container.querySelector(".nui-split-main .nui-page-body") as HTMLElement;
+    const mainToolbar = container.querySelector(".nui-split-main .nui-toolbar");
+    const tabbar = container.querySelector(".nui-tabbar");
+
+    expect(sidebarToolbar?.getAttribute("data-hidden")).toBe("false");
+    expect(mainToolbar?.getAttribute("data-hidden")).toBe("false");
+    expect(tabbar?.getAttribute("data-hidden")).toBe("false");
+
+    Object.defineProperty(mainBody, "scrollHeight", { configurable: true, value: 1200 });
+    Object.defineProperty(mainBody, "clientHeight", { configurable: true, value: 400 });
+    Object.defineProperty(mainBody, "scrollTop", {
+      configurable: true,
+      writable: true,
+      value: 140,
+    });
+    fireEvent.scroll(mainBody);
+
+    expect(mainToolbar?.getAttribute("data-hidden")).toBe("true");
+    expect(tabbar?.getAttribute("data-hidden")).toBe("true");
+    expect(sidebarToolbar?.getAttribute("data-hidden")).toBe("false");
+
+    // ルート遷移時に元に戻る
+    navMocks.pathname = "/admin";
+    rerender(
+      <LanguageProvider>
+        <ToastProvider>
+          <CockpitShell initialChannels={CHANNELS}>
+            <Page title="Admin View" autoHideBars>
+              <div>Admin Body</div>
+            </Page>
+          </CockpitShell>
+        </ToastProvider>
+      </LanguageProvider>,
+    );
+    expect(mainToolbar?.getAttribute("data-hidden")).toBe("false");
+    expect(tabbar?.getAttribute("data-hidden")).toBe("false");
   });
 });
