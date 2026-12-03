@@ -1,7 +1,7 @@
 name: Auto Preview Label
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
 permissions:
@@ -13,6 +13,8 @@ concurrency:
 
 jobs:
   manage-preview-label:
+    # 外部フォークからの PR は書き込みトークンが付与されず対象外のためスキップする
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - name: Manage preview label based on actor trust
