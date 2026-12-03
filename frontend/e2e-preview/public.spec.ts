@@ -76,6 +76,7 @@ test.describe("Preview Public Pages, Settings & API Boundary", () => {
     page,
     request,
     previewBaseUrl,
+    previewData,
   }) => {
     await test.step("Switch language in SettingsModal and verify persistence across reload", async () => {
       await page.goto(`${previewBaseUrl}/`);
@@ -106,8 +107,28 @@ test.describe("Preview Public Pages, Settings & API Boundary", () => {
     });
 
     await test.step("Verify API 400/404 boundary responses", async () => {
+      const verifyRejectedUpload = async (
+        res: import("@playwright/test").APIResponse,
+        expectedSubstring: string,
+      ) => {
+        const bodyText = await res.text();
+        if (res.ok()) {
+          try {
+            const parsed = JSON.parse(bodyText) as { content?: { id?: string } };
+            if (parsed.content?.id) {
+              previewData.trackContentId(parsed.content.id);
+            }
+          } catch {
+            // ignore JSON parse failure when asserting expected 400 below
+          }
+        }
+        expect(res.status()).toBe(400);
+        expect(bodyText).toContain(expectedSubstring);
+      };
+
       const searchMissingQ = await request.get(`${previewBaseUrl}/api/v1/search`);
       expect(searchMissingQ.status()).toBe(400);
+      expect(await searchMissingQ.text()).toContain("q parameter is required");
 
       const contentNotFound = await request.get(
         `${previewBaseUrl}/api/v1/contents/does-not-exist-e2e`,
@@ -118,7 +139,7 @@ test.describe("Preview Public Pages, Settings & API Boundary", () => {
         `${previewBaseUrl}/api/v1/admin/contents/upload`,
         {
           multipart: {
-            title: "[E2E-PREVIEW] missing channel",
+            title: previewData.makeTitle("missing channel"),
             file: {
               name: "missing-channel.md",
               mimeType: "text/markdown",
@@ -127,7 +148,7 @@ test.describe("Preview Public Pages, Settings & API Boundary", () => {
           },
         },
       );
-      expect(uploadMissingChannel.status()).toBe(400);
+      await verifyRejectedUpload(uploadMissingChannel, "channel_id is required");
 
       const uploadInvalidDoc = await request.post(
         `${previewBaseUrl}/api/v1/admin/contents/upload`,
@@ -136,7 +157,7 @@ test.describe("Preview Public Pages, Settings & API Boundary", () => {
             "X-Channel-Id": "tech-feed",
           },
           multipart: {
-            title: "[E2E-PREVIEW] invalid document format",
+            title: previewData.makeTitle("invalid document format"),
             content_type: "document",
             file: {
               name: "invalid.exe",
@@ -146,7 +167,7 @@ test.describe("Preview Public Pages, Settings & API Boundary", () => {
           },
         },
       );
-      expect(uploadInvalidDoc.status()).toBe(400);
+      await verifyRejectedUpload(uploadInvalidDoc, "unsupported document format");
     });
   });
 });

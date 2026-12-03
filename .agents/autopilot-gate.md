@@ -60,8 +60,8 @@ echo "CHROMIUM_PATH=${CHROMIUM_PATH:-未導入}"
 ### 実行と作業ツリー非汚染・後片付け手順
 
 1. 実行前の作業ツリーがクリーンであることを確認する（`git status --short`）。
-2. `frontend/node_modules/@playwright/test` が存在すればそれを使い、存在しない場合は一時ディレクトリ `TMP_PW` へ `frontend/package-lock.json` に固定された `@playwright/test` の厳密バージョンだけを `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` でインストールする。`TMP_PW` はシェルの `trap` で終了時に必ず削除する。
-3. 成果物出力先（`PLAYWRIGHT_OUTPUT_DIR` / `PLAYWRIGHT_HTML_OUTPUT_DIR`）は `/tmp` 配下の専用ディレクトリに指定し、`trap` では消さない。**失敗時にスクリーンショット・trace・HTML レポートを確認した後に、ゲート担当エージェントが手動で削除する**。
+2. `frontend/node_modules/@playwright/test` が存在すればそれを使い、存在しない場合は一時ディレクトリ `TMP_PW` へ `frontend/package-lock.json` に固定された `@playwright/test` の厳密バージョンだけを `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` でインストールする。`run_preview_e2e` はサブシェル関数 `run_preview_e2e() ( ... )` とし、`trap 'rm -rf "${tmp_pw}"' EXIT` により bash / zsh のいずれでも終了時に `TMP_PW` を確実に削除する。依存導入に失敗した場合は終了コード `2` で即座に中断し、テスト失敗と区別して **`判定不能`** と扱う。
+3. 成果物出力先（`PLAYWRIGHT_OUTPUT_DIR` / `PLAYWRIGHT_HTML_OUTPUT_DIR`）は `/tmp` 配下の専用ディレクトリに指定し、`trap` では消さない。実行直後に `E2E_STATUS`・`PW_OUT_DIR`・`PW_REPORT_DIR` を出力し、**失敗時にスクリーンショット・trace・HTML レポートを確認した後に、ゲート担当エージェントが手動で削除する**（シェル呼び出しをまたぐと環境変数が引き継がれないため、出力された実パスを参照する）。
 
 ```bash
 git status --short
@@ -71,38 +71,52 @@ PW_OUT_DIR="/tmp/pechka-preview-results-${PW_RUN_ID}"
 PW_REPORT_DIR="/tmp/pechka-preview-report-${PW_RUN_ID}"
 mkdir -p "${PW_OUT_DIR}" "${PW_REPORT_DIR}"
 
-run_preview_e2e() {
-  local exit_code=0
+run_preview_e2e() (
   if [ -d "frontend/node_modules/@playwright/test" ]; then
     PREVIEW_BASE_URL="${BASE}" \
     CHROMIUM_PATH="${CHROMIUM_PATH}" \
     PLAYWRIGHT_OUTPUT_DIR="${PW_OUT_DIR}" \
     PLAYWRIGHT_HTML_OUTPUT_DIR="${PW_REPORT_DIR}" \
-      ./frontend/node_modules/.bin/playwright test --config=frontend/playwright.preview.config.ts || exit_code=$?
+      ./frontend/node_modules/.bin/playwright test --config=frontend/playwright.preview.config.ts
+    exit $?
   else
-    local pw_ver
-    pw_ver=$(node -e 'console.log(require("./frontend/package-lock.json").packages["node_modules/@playwright/test"].version)')
-    local tmp_pw
-    tmp_pw=$(mktemp -d)
-    trap 'rm -rf "${tmp_pw}"' RETURN
+    pw_ver=$(node -e 'console.log(require("./frontend/package-lock.json").packages["node_modules/@playwright/test"].version)') || {
+      echo "依存解決失敗: package-lock.json から @playwright/test バージョンを取得できないため判定不能" >&2
+      exit 2
+    }
+    tmp_pw=$(mktemp -d) || {
+      echo "一時ディレクトリ作成失敗のため判定不能" >&2
+      exit 2
+    }
+    trap 'rm -rf "${tmp_pw}"' EXIT
 
-    PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --prefix "${tmp_pw}" --no-save "@playwright/test@${pw_ver}" >/dev/null
+    if ! PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --prefix "${tmp_pw}" --no-save "@playwright/test@${pw_ver}" >/dev/null; then
+      echo "依存導入失敗: @playwright/test@${pw_ver} のインストールに失敗したため判定不能" >&2
+      exit 2
+    fi
+
     NODE_PATH="${tmp_pw}/node_modules" \
     PREVIEW_BASE_URL="${BASE}" \
     CHROMIUM_PATH="${CHROMIUM_PATH}" \
     PLAYWRIGHT_OUTPUT_DIR="${PW_OUT_DIR}" \
     PLAYWRIGHT_HTML_OUTPUT_DIR="${PW_REPORT_DIR}" \
-      "${tmp_pw}/node_modules/.bin/playwright" test --config=frontend/playwright.preview.config.ts || exit_code=$?
+      "${tmp_pw}/node_modules/.bin/playwright" test --config=frontend/playwright.preview.config.ts
+    exit $?
   fi
-  return "${exit_code}"
-}
+)
 
 run_preview_e2e
 E2E_STATUS=$?
 
 # 実行後の作業ツリーが汚れていないことを確認する
 git status --short
+echo "E2E_STATUS=${E2E_STATUS} PW_OUT_DIR=${PW_OUT_DIR} PW_REPORT_DIR=${PW_REPORT_DIR}"
 ```
+
+`E2E_STATUS` の解釈:
+- `0`: 全シナリオ成功
+- `2`: `@playwright/test` 依存導入失敗・実行前提エラー（テスト失敗ではなく **`判定不能`** とする）
+- 上記以外の非 0: テスト失敗（後述の「flaky 時の最終判断基準」に従って証跡を確認し切り分ける）
 
 実行内容（`frontend/e2e-preview/`）:
 - **シナリオ 1（公開ページ・フィルタ・詳細・404）**: `/` 表示、既存 `ready` コンテンツのカード・チャンネル・種別フィルタ遷移、`/contents/does-not-exist-e2e` と `/channels/unknown-channel-e2e` の `404` 確認。
@@ -114,11 +128,13 @@ git status --short
 
 ### 成果物の確認と後片付け
 
+別コマンド呼び出しではシェル変数が引き継がれないため、直前コマンドで出力された `PW_OUT_DIR=` と `PW_REPORT_DIR=` の実パスを指定して確認・削除する。
+
 1. 成功時は `/tmp` の一時成果物を削除する。
    ```bash
-   rm -rf "${PW_OUT_DIR}" "${PW_REPORT_DIR}"
+   rm -rf /tmp/pechka-preview-results-<PW_RUN_ID> /tmp/pechka-preview-report-<PW_RUN_ID>
    ```
-2. 失敗時は必ず証跡を確認してから削除する（`PW_OUT_DIR` 内のスクリーンショット・`trace.zip`・`runtime-diagnostics.json`、および `PW_REPORT_DIR`）。確認完了後に `rm -rf "${PW_OUT_DIR}" "${PW_REPORT_DIR}"` を実行し、テスト専用データのゴミが残っていないことも必要に応じ `GET ${BASE}/api/v1/admin/contents?limit=20` で確認する。
+2. 失敗時は必ず証跡を確認してから削除する（`PW_OUT_DIR` 内のスクリーンショット・`trace.zip`・`runtime-diagnostics.json`、および `PW_REPORT_DIR`）。確認完了後に両ディレクトリを `rm -rf` で削除し、テスト専用データのゴミが残っていないことも必要に応じ `GET ${BASE}/api/v1/admin/contents?limit=20` で確認する。
 
 ## `chromium` 未導入時のフォールバック（`curl` 基本確認）
 

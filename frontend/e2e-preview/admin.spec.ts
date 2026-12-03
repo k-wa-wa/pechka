@@ -26,9 +26,10 @@ test.describe("Preview Admin List & Write Journey", () => {
       await expect(page.locator("tbody tr.admin-table-row").first()).toBeVisible();
     });
 
-    await test.step("Change sort order (title_asc -> updated_desc) and verify 200 updates", async () => {
+    await test.step("Change sort order (title_asc -> updated_desc) and verify table updates", async () => {
       const sortSelect = page.getByLabel(/Sort by|並び替え/);
       await expect(sortSelect).toBeVisible();
+      const titleCells = page.locator("tbody tr.admin-table-row td:first-child");
 
       const sortAscPromise = page.waitForResponse(
         (res) =>
@@ -37,7 +38,14 @@ test.describe("Preview Admin List & Write Journey", () => {
           res.request().method() === "GET",
       );
       await sortSelect.selectOption("title_asc");
-      expect((await sortAscPromise).status()).toBe(200);
+      const sortAscRes = await sortAscPromise;
+      expect(sortAscRes.status()).toBe(200);
+      const sortAscBody = (await sortAscRes.json()) as AdminContentsPage;
+      expect(hasAdminContentsResponseShape(sortAscBody)).toBe(true);
+      expect(sortAscBody.contents.length).toBeGreaterThanOrEqual(1);
+      await expect
+        .poll(() => titleCells.allTextContents())
+        .toEqual(sortAscBody.contents.map((c) => c.title));
 
       const sortDescPromise = page.waitForResponse(
         (res) =>
@@ -46,7 +54,13 @@ test.describe("Preview Admin List & Write Journey", () => {
           res.request().method() === "GET",
       );
       await sortSelect.selectOption("updated_desc");
-      expect((await sortDescPromise).status()).toBe(200);
+      const sortDescRes = await sortDescPromise;
+      expect(sortDescRes.status()).toBe(200);
+      const sortDescBody = (await sortDescRes.json()) as AdminContentsPage;
+      expect(hasAdminContentsResponseShape(sortDescBody)).toBe(true);
+      await expect
+        .poll(() => titleCells.allTextContents())
+        .toEqual(sortDescBody.contents.map((c) => c.title));
     });
 
     await test.step("Verify Next/Previous pagination when has_next is true", async () => {
