@@ -75,6 +75,11 @@ Storybook のビルド成果物・VRT（Playwright）レポートもあわせて
 - Storybook 静的ビルド: `/storybook`（`storybook-report/`。CI が `storybook-static` アーティファクトを配信用コンテナイメージ化）
 - VRT レポート: `/vrt-report`（`vrt-report/`。CI が `playwright-report` アーティファクトを配信用コンテナイメージ化）
 
+#### `preview` ラベルの自動管理と外部フォーク PR の運用注意
+
+- `.github/workflows/auto-preview-label.yml` は `pull_request` トリガーで動作し、同一リポジトリ内の信頼済みユーザー（`k-wa-wa` / `bot-wa-wa`）および非フォークの `renovate[bot]` PR に対してのみ `preview` ラベルを自動付与・管理します。
+- **外部フォークからの PR には手動で `preview` ラベルを付与しないでください。** 外部フォーク PR では書き込みトークンが付与されないため `auto-preview-label.yml` のジョブがスキップされ、自動付与だけでなく後続の `synchronize`（フォーク側からの追加 push）による `preview` ラベルの自動剥奪も行われません。手動で `preview` ラベルを付与すると、フォーク側が書き換えたマニフェストがそのまま preview 環境へデプロイされるリスクがあります。
+
 ---
 
 ## 技術ダイジェスト自動生成パイプライン（batch-tech-feed）
