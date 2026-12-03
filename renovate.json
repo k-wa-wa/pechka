@@ -3,6 +3,7 @@
   "extends": [
     "github>k-wa-wa/nuage-workspace"
   ],
+  "minimumReleaseAge": "3 days",
   "addLabels": [
     "preview"
   ],
@@ -10,5 +11,21 @@
     "managerFilePatterns": [
       "/^k8s/.+\\.ya?ml$/"
     ]
-  }
+  },
+  "packageRules": [
+    {
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "mongo",
+        "elasticsearch",
+        "postgres"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
+    }
+  ]
 }
