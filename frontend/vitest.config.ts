@@ -8,7 +8,11 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./vitest.setup.ts"],
-    include: ["components/**/*.test.{ts,tsx}", "lib/**/*.test.{ts,tsx}"],
+    include: [
+      "components/**/*.test.{ts,tsx}",
+      "lib/**/*.test.{ts,tsx}",
+      "e2e-preview/**/*.test.ts",
+    ],
     exclude: ["e2e/**/*", "node_modules/**/*", ".next/**/*"],
     coverage: {
       provider: "v8",

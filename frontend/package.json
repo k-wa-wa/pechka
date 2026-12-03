@@ -16,6 +16,7 @@
     "test:coverage": "vitest run --coverage",
     "test:vrt": "playwright test",
     "test:vrt:update": "playwright test --update-snapshots=all",
+    "test:preview": "playwright test --config=playwright.preview.config.ts",
     "test:mutation": "stryker run --since",
     "test:mutation:full": "stryker run",
     "storybook": "storybook dev -p 6006",
