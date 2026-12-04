@@ -1,122 +1,101 @@
-PR の Preview 環境に対して以下を実際に実行して確認する。
+# Preview 環境確認ゲート手順書
 
-CI（型検査・`go test`・Storybook・モックを使った VRT）は、実際の API・DB・nginx・フロントエンドを
-結合した状態を検証しない。ここでは結合後の Preview に HTTP リクエストを送って確認する。
+## 1. 概要
 
-## 守ること: 読み取り専用
+PR ごとの Preview 環境（`https://pechka-pr-<PR番号>.wpcapp.net`）に対して、実際の API・PostgreSQL・MongoDB・Elasticsearch・Benthos・MinIO・nginx・フロントエンドを結合したシナリオベース E2E テストと PR 固有差分の補完確認を実施する。
 
-Preview 環境の MinIO は PR ごとのローカルコンテナ（`k8s/overlays/preview/minio-local.yaml` の `adobe/s3mock`）であり、書き込みはローカルに閉じ、ローカルに無い既存リソースの読み取り（GET / HEAD）のみ本番 swfs へフォールバックする（`k8s/base/infra/nginx/nginx.conf` の `@minio_prod_fallback`）。
-ただし確認ゲートとしての安全性・再現性を保つため、**GET / HEAD 以外のリクエスト（POST・PUT・PATCH・DELETE）は送らない**。
-`/api/v1/admin/...` の書き込み系や `/api/v1/contents/ingest` も対象外。
-書き込み系を変更する PR は、実行せずハンドラのコードとテストを読んで確認する。
+CI（型検査・`go test`・Storybook・モックを使った VRT）は実サービス同士の結合状態を検証しないため、本ゲートでは結合後の Preview 環境へ実リクエストおよび実ブラウザ操作を実行して動作を確認する。
 
-## 検証対象
+## 2. 禁止操作と書き込み制限
 
-PR ごとの Preview 環境 `https://pechka-pr-<PR番号>.wpcapp.net` に対して確認する。
+Preview 環境の DB および MinIO（`k8s/overlays/preview/minio-local.yaml` の `adobe/s3mock`）は PR ごとに隔離・使い捨てであり、ローカルに無い既存リソースの読み取り（GET / HEAD）のみ本番 swfs へフォールバックし、本番への書き込みは遮断されている（`k8s/base/infra/nginx/nginx.conf` の `@minio_prod_fallback`）。ゲートの安全性・再現性を保つため、書き込みは以下に厳密に限定する。
 
-```bash
-BASE="https://pechka-pr-<PR番号>.wpcapp.net"
-```
+### 許可範囲（テスト専用データ限定）
 
-Preview は PR への push から数分後に立ち上がり、DB の seed とマイグレーションが終わるまで API が 5xx を返す。
-`/health` は nginx が直接返すため、API の準備完了の判定には使わない。
-API が応答するまで 60 秒間隔で最大 10 回リトライする。
+`[E2E-PREVIEW]` プレフィックスを付けたテスト専用データを作成し、終了時（失敗時の teardown 含む）に必ず削除する場合に限り、以下を許可する。
 
-```bash
-for i in $(seq 1 10); do
-  code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 15 "${BASE}/api/v1/contents?limit=1" || echo "000")
-  echo "attempt $i: HTTP $code"
-  [ "$code" = "200" ] && break
-  sleep 60
-done
-```
+- ドキュメント（`.md` / `.pdf`）のアップロード（`POST /api/v1/admin/contents/upload`）
+- 管理用コンテンツの作成（`POST /api/v1/admin/contents`）
+- 上記で作成したテスト専用データに対する編集（`PUT /api/v1/admin/contents/:id`）、アーカイブ / アーカイブ解除（`POST /api/v1/admin/contents/:id/archive`・`unarchive`）、論理削除（`DELETE /api/v1/admin/contents/:id`）
 
-10 回とも 200 にならない（`000`・5xx）場合、コードの良否は判定できない。
-以降の確認は行わず、どのコマンドがどう失敗したかを事実として報告する。
+### 禁止操作
 
-## 確認項目
+- **本番由来 seed データの更新・アーカイブ・削除**は禁止する。
+- **動画アップロード**（`POST /api/v1/admin/contents/upload` への動画送信）および **`POST /api/v1/contents/ingest`** は、Argo Workflow の起動を伴うため補完確認を含めて実行禁止とする。これらを変更する PR は、ハンドラのコードと単体テストで確認する。
 
-### 1. フロントエンドのページ
+## 3. 基本ゲートの実行（1 コマンド）
+
+リポジトリルートで以下の 1 コマンドを実行する。起動待機だけで最大約 11.5 分（60 秒間隔×最大 10 回、各試行タイムアウト 15 秒）かかり、その後に一時 `@playwright/test` 導入と 5 シナリオ実行が続くため、コマンド実行ツールでは**バックグラウンドで実行するか、タイムアウトを十分に長く（20 分以上）設定**して呼び出す。
 
 ```bash
-page() { # $1=path $2=期待するHTTPステータス $3=HTMLに含まれる文字列
-  code=$(curl -sS --max-time 30 "${BASE}$1" -o /tmp/gate.html -w "%{http_code}")
-  [ "$code" = "$2" ] && grep -q -- "$3" /tmp/gate.html && echo "OK: $1" || echo "NG: $1 (HTTP $code, 期待 $2)"
-}
-page /               200 "<title>pechka</title>"
-page /admin          200 "Admin — pechka"
-page /contents/nope  404 "<title>pechka</title>"
+./scripts/run-preview-gate.sh <PR番号>
+# URL を直接指定する場合:
+# ./scripts/run-preview-gate.sh --base-url https://pechka-pr-<PR番号>.wpcapp.net
 ```
 
-### 2. API（契約は `api/openapi.yaml`）
+> **古いブランチへの適用時**: 本手順書を既定ブランチから参照しており、対象 PR のブランチに `./scripts/run-preview-gate.sh` が存在しない（終了コード `127` 等）場合は、既定ブランチを対象ブランチへ取り込んでから再実行する。取り込めない場合は **`判定不能`** として報告する。
 
-```bash
-api() { # $1=path $2=期待するHTTPステータス
-  code=$(curl -sS --max-time 30 "${BASE}$1" -o /tmp/gate.json -w "%{http_code}")
-  [ "$code" = "$2" ] && python3 -c "import json;json.load(open('/tmp/gate.json'))" 2>/dev/null \
-    && echo "OK: $1" || echo "NG: $1 (HTTP $code, 期待 $2)"
-}
-api "/api/v1/contents?limit=3"           200   # 公開の一覧（MongoDB）
-api "/api/v1/search?q=a&limit=3"         200   # 全文検索（Elasticsearch）
-api "/api/v1/search"                     400   # q 未指定
-api "/api/v1/contents/does-not-exist"    404
-api "/api/v1/admin/contents?limit=3"     200   # 管理用の一覧（PostgreSQL）
-```
+### スクリプトの実行内容
 
-- 一覧と検索が空配列でも、それだけで不合格にしない。Preview の MongoDB と Elasticsearch は
-  本番から複製されず空の場合がある。PostgreSQL だけが本番から seed される。
-- 管理用の一覧は、seed とマイグレーションの結果を反映する。ここが 5xx、または件数が 0 の場合は不合格とする
-  （`total` があれば 1 以上、配列なら 1 件以上）。
-- 応答の形は `api/openapi.yaml` と一致していること。食い違う場合は不合格とする。
+`scripts/run-preview-gate.sh` は以下を一貫して処理する。
 
-### 3. メディア配信（nginx からローカル MinIO / 本番フォールバックへの経路）
+1. **起動待機**: `GET /api/v1/contents?limit=1` が `HTTP 200` を返すまで 60 秒間隔・最大 10 回リトライする（`/health` は nginx が直接返すため API 準備完了判定には使わない）。
+2. **`chromium` 検出と実行方式分岐**: `CHROMIUM_PATH`（未設定時は `chromium` / `chromium-browser` を自動検出）が存在すれば Playwright シナリオ E2E（`frontend/playwright.preview.config.ts` / `frontend/e2e-preview/`）を実行し、未導入時は `curl` 基本確認フォールバックへ切り替える。
+3. **作業ツリー非汚染**: `frontend/node_modules/@playwright/test` が存在しない場合は、`frontend/package-lock.json` 固定バージョンの `@playwright/test` を一時ディレクトリ（`/tmp` 配下）へ `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` で導入して実行し、終了時に削除する。
+4. **`/tmp` 自動管理**: ゲート成功時は一時成果物を自動削除する。失敗時のみ証跡ディレクトリを保持してパスを出力する。
 
-管理用の一覧（PostgreSQL 由来）から `ready` のコンテンツを 1 件選び、HLS を辿る。
+### 終了コードの解釈
 
-```bash
-SID=$(curl -sS --max-time 30 "${BASE}/api/v1/admin/contents?limit=100" | python3 -c '
-import json,sys
-d=json.load(sys.stdin); items=d["contents"] if isinstance(d,dict) else d
-print(next((c["short_id"] for c in items if c["status"]=="ready"), ""))')
-echo "short_id: ${SID:-なし}"
-if [ -n "$SID" ]; then
-  curl -sS --max-time 30 -o /tmp/gate.m3u8 -w "master.m3u8: HTTP %{http_code} %{content_type}\n" "${BASE}/resources/hls/${SID}/master.m3u8"
-  head -1 /tmp/gate.m3u8                                  # #EXTM3U であること
-  V=$(grep -v '^#' /tmp/gate.m3u8 | grep -v '^$' | head -1)
-  curl -sS --max-time 30 -o /tmp/gate-v.m3u8 -w "${V}: HTTP %{http_code}\n" "${BASE}/resources/hls/${SID}/${V}"
-  SEG=$(grep -v '^#' /tmp/gate-v.m3u8 | grep -v '^$' | head -1)
-  curl -sS --max-time 30 -r 0-1023 -o /dev/null -w "${SEG}: HTTP %{http_code}\n" "${BASE}/resources/hls/${SID}/${SEG}"
-fi
-curl -sS --max-time 30 -o /dev/null -w "存在しないリソース: HTTP %{http_code}\n" "${BASE}/resources/hls/nope/master.m3u8"
-```
+- **`0`（成功）**: ゲート通過。なお `CHROMIUM_PATH` 未導入で `curl` フォールバック実行となった場合は、**ブラウザ E2E は未実施である事実**を結果報告に明記する。
+- **`1`（テストまたは API/配信検証失敗）**: 即 `不合格` とせず、出力された証跡を確認して第 4 章の flaky 切り分け基準へ進む。
+- **`2`（実行前提エラー）**: 起動待機 10 回失敗、引数不正、依存導入失敗、`chromium` バイナリ実行不可等の環境・前提エラーであり、**`判定不能`** として報告する。
+- **タイムアウト・強制中断（終了コード未取得）**: コマンド実行時間の上限等で途中停止された場合は終了コードや証跡パスが得られないため **`判定不能`** とし、残存プロセスが無いことを確認した上で、後述の後片付け手順で一時ディレクトリおよびテスト専用データを整理する。
 
-- master.m3u8 が 200 で先頭が `#EXTM3U`、バリアントのプレイリストが 200、セグメントが 200 または 206、
-  存在しないリソースが 404 であること。
-- `ready` のコンテンツが 1 件も無い場合は、この項目を確認できなかった事実だけを報告する。
+### 実行シナリオ一覧（Playwright E2E）
 
-### 4. 公開コンテンツの詳細（一覧が空でない場合のみ）
+- **シナリオ 1（公開ページ・フィルタ・詳細・404）**: `/` 表示、既存 `ready` コンテンツのカード・チャンネル・種別フィルタ遷移、`/contents/does-not-exist-e2e` と `/channels/unknown-channel-e2e` の `404` 確認。
+- **シナリオ 2（管理画面一覧・seed 状態・ソート・ページネーション）**: `GET /api/v1/admin/contents` の契約・`total >= 1` 検証、`/admin` の表示・ソート切替・ページネーション確認。
+- **シナリオ 3（管理画面書き込み一連ジャーニー）**: テスト専用 `.md` アップロード → 公開一覧・チャンネル・詳細（`DocumentViewer`）確認 → `SearchModal` 全文検索 → 編集と MongoDB 同期確認 → アーカイブ / 解除 → 論理削除とクリーンアップ検証（Benthos による 2 秒間隔の PostgreSQL → MongoDB / Elasticsearch 同期を待機し、teardown でも必ず削除する）。
+- **シナリオ 4（メディア配信 HLS・サムネイル）**: `ready` な動画/VR360 コンテンツの `master.m3u8` / バリアント `.m3u8` / セグメント Range リクエスト / 不存在 `404` / サムネイル / `<video>` 描画確認（対象不在時は理由を記録してスキップ）。
+- **シナリオ 5（設定モーダル・API 境界異常系）**: 言語切替（`日本語` / `English`）と `localStorage` 永続化確認、`/api/v1/search`（`q` 欠落 `400`）・`/api/v1/contents/does-not-exist-e2e`（`404`）・`/api/v1/admin/contents/upload`（チャンネル欠落 / 不正ドキュメント `400`）確認。
+- **共通監視**: すべてのシナリオでブラウザ上の `pageerror`（JS 未処理例外）、`>= 500` レスポンス、許容外 `console.error` を自動検知する。
 
-```bash
-SID=$(curl -sS --max-time 30 "${BASE}/api/v1/contents?limit=100" | python3 -c '
-import json,sys
-d=json.load(sys.stdin); print(next((c["short_id"] for c in d if c["status"]=="ready"), ""))')
-if [ -n "$SID" ]; then
-  api "/api/v1/contents/${SID}" 200
-  api "/api/v1/contents/${SID}/variants" 200
-  page "/contents/${SID}" 200 "<title>"
-  TK=$(curl -sS "${BASE}/api/v1/contents/${SID}" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("thumbnail_key") or "")')
-  [ -n "$TK" ] && curl -sS -o /dev/null -w "thumbnail: HTTP %{http_code} %{content_type}\n" "${BASE}/thumbnails/${TK#thumbnails/}"
-else
-  echo "公開の一覧に ready のコンテンツが無い（Preview の MongoDB が空の可能性）。詳細は確認できなかった。"
-fi
-```
+## 4. 失敗時の証跡確認・flaky 切り分け・後片付け
 
-すべて 200 で、サムネイルが `image/jpeg` であること。一覧が空で確認できない場合は、その事実だけを報告する。
+### 証跡の確認観点
 
-### 5. この PR の変更点
+終了コード `1` のときのみ、標準出力に表示される以下の証跡ディレクトリが残存する。
 
-- この PR が変更・追加した API の挙動や画面は、差分を読み、同じ要領で GET して確認する。
-  正常系だけでなく、その変更が影響しうる異常系（不正なパラメータ、存在しない ID など）も 1 つ以上叩く。
-- PR にマイグレーションが含まれる場合は、管理用の一覧が 200 で件数があることを、マイグレーション適用後の
-  スキーマでの動作確認とみなす。
-- 書き込み系の変更は上記の方針どおり実行せず、コードとテストで確認する。
+- Playwright モード: `PW_OUT_DIR` および `PW_REPORT_DIR`
+  - 失敗ログ（どの `test.step` で何が期待と異なったか）
+  - スクリーンショットおよび `trace.zip`
+  - `runtime-diagnostics.json`（ブラウザ上の `console.error`・`pageerror`・`>= 500` ネットワークエラー一覧。なお `request` フィクスチャによる直接 API 呼び出しの 5xx は `runtime-diagnostics.json` には記録されず、該当ステップのアサーション失敗として出力される）
+- `curl` フォールバックモード: `CURL_TMP_DIR`
+  - 失敗したチェック項目と保存済みレスポンスファイル
+
+### flaky 切り分け基準
+
+- **リトライ**: 一時的・環境要因（Benthos 同期が 30 秒以内に追いつかなかった、HLS / 本番フォールバックの一時タイムアウト、Pod 再起動・クラスタ過負荷、Preview 初期データ不在等）が疑われる場合は再実行して再現性を確認する。
+- **`判定不能`**: リトライしても環境要因の障害が解消しない場合、または `CHROMIUM_PATH` が存在するのにブラウザ起動自体ができない場合（バイナリ不備・サンドボックス制限等）は、証跡とともに **`判定不能`** と報告する。
+- **`不合格`**: 5xx レスポンス、`api/openapi.yaml` との契約違反、JS 未処理例外、UI 操作不能、データ不整合など変更起因の不具合が再現した場合は **`不合格`** と判断する。
+
+### 後片付け手順
+
+1. 証跡確認が完了したら、出力された実パスを指定して残存ディレクトリを個別に削除する（他ワークツリーで別ゲートが同時実行されていても干渉しないため、`--cleanup` ではなく個別削除を標準とする）。
+   ```bash
+   # Playwright モードの場合:
+   rm -rf "<PW_OUT_DIR>" "<PW_REPORT_DIR>"
+   # curl フォールバックモードの場合:
+   rm -rf "<CURL_TMP_DIR>"
+   ```
+   タイムアウト中断などでパスが不明な過去の残骸を手動で一掃したい場合に限り、他ワークツリーでゲートが動いていないことを確認した上で `./scripts/run-preview-gate.sh --cleanup --older-than 60`（全件削除する場合は `--cleanup`）を使用する。
+2. シナリオ 3 等が途中中断した場合にテスト専用データ（`[E2E-PREVIEW]`）が残っていないか必要に応じ `GET /api/v1/admin/contents?limit=20` で確認する。
+3. 作業ツリーに不要な変更・未追跡ファイルが残っていないことを `git status --short` で確認する。
+
+## 5. PR 固有の差分に対する補完確認
+
+シナリオ E2E だけでは拾えない PR 固有の変更点については、差分を確認した上で補完検証を行う。
+
+- この PR が変更・追加した API エンドポイント・レスポンス形状・マイグレーション・クエリパラメータは、`api/openapi.yaml` との整合も含め、`curl` 等で正常系および異常系（不正パラメータ、存在しない ID など）を追加確認する。
+- PR にマイグレーションが含まれる場合は、`GET /api/v1/admin/contents` が `200` で件数があることをマイグレーション適用後の動作確認とみなす。
+- 動画アップロードおよび `POST /api/v1/contents/ingest` を変更する PR は、補完確認でも実行せずハンドラのコードと単体テストで確認する。

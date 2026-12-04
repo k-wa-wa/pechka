@@ -199,16 +199,16 @@ function CockpitShellInner({ children, initialChannels }: CockpitShellProps) {
         />
         <ListItem
           onClick={() => setSearchOpen(true)}
-          htmlTitle={t("header.searchHint")}
+          htmlTitle={t("nav.searchHint")}
           start={<Search size={16} aria-hidden="true" />}
-          title={t("header.search")}
+          title={t("nav.search")}
           end={<kbd className="nui-kbd">⌘K</kbd>}
         />
         <ListItem
           onClick={() => setSettingsOpen(true)}
-          htmlTitle={t("header.settings")}
+          htmlTitle={t("nav.settings")}
           start={<Settings size={16} aria-hidden="true" />}
-          title={t("header.settings")}
+          title={t("nav.settings")}
         />
       </ListSection>
 
@@ -248,7 +248,7 @@ function CockpitShellInner({ children, initialChannels }: CockpitShellProps) {
     },
     {
       key: "search",
-      label: t("header.search"),
+      label: t("nav.search"),
       icon: <Search size={20} aria-hidden="true" />,
       active: mobileTab === "search",
       onSelect: () => setMobileTab("search"),
@@ -265,7 +265,7 @@ function CockpitShellInner({ children, initialChannels }: CockpitShellProps) {
     },
     {
       key: "settings",
-      label: t("header.settings"),
+      label: t("nav.settings"),
       icon: <Settings size={20} aria-hidden="true" />,
       active: mobileTab === "settings",
       onSelect: () => setMobileTab("settings"),
@@ -278,7 +278,7 @@ function CockpitShellInner({ children, initialChannels }: CockpitShellProps) {
 
       {!isWide && mobileTab === "search" && (
         <div className="pechka-cockpit-mobile-overlay">
-          <Page title={t("header.search")} autoHideBars>
+          <Page title={t("nav.search")} autoHideBars>
             <Container maxWidth="md">
               <SearchPanel onSelectResult={() => setMobileTab(null)} />
             </Container>

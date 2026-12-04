@@ -47,7 +47,7 @@ export default function ChannelView({ channel, contents, currentType }: Props) {
       start={<BackButton fallbackHref="/" label={t("ui.back")} />}
       end={
         <Chip tone="accent">
-          {contents.length} {t("admin.itemsCount")}
+          {contents.length} {t("common.itemsCount")}
         </Chip>
       }
       headerExtra={

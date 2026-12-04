@@ -125,34 +125,43 @@ export default function SubtitleEditorModal({ content, onClose }: Props) {
       open
       onClose={onClose}
       size="lg"
-      title={`字幕編集 — ${content.title}`}
+      title={`${t("subtitle.titlePrefix")} — ${content.title}`}
       closeLabel={t("ui.close")}
     >
       <Stack gap="md">
-        {loading && <LoadingState message="読み込み中..." />}
+        {loading && <LoadingState message={t("subtitle.loading")} />}
 
-        {!loading && tracks.length === 0 && (
-          <EmptyState>このコンテンツには字幕がありません</EmptyState>
-        )}
+        {!loading && tracks.length === 0 && <EmptyState>{t("subtitle.empty")}</EmptyState>}
 
         {!loading && tracks.length > 0 && selectedTrack && (
           <>
             <Stack direction="row" align="center" justify="between" wrap gap="sm">
               <Stack direction="row" align="center" gap="sm" wrap>
                 <Chip tone={selectedTrack.status === "published" ? "success" : "neutral"}>
-                  {selectedTrack.status === "published" ? "公開中" : "下書き"}
+                  {selectedTrack.status === "published"
+                    ? t("subtitle.statusPublished")
+                    : t("subtitle.statusDraft")}
                 </Chip>
                 <span className="pechka-mono-meta">
-                  {selectedTrack.language} / {selectedTrack.model} / {cues.length}行
+                  {selectedTrack.language} / {selectedTrack.model} / {cues.length}
+                  {t("subtitle.linesUnit")}
                 </span>
-                {flaggedCount > 0 && <Chip tone="blocked">要確認 {flaggedCount}件</Chip>}
+                {flaggedCount > 0 && (
+                  <Chip tone="blocked">
+                    {t("subtitle.flaggedPrefix")}
+                    {flaggedCount}
+                    {t("subtitle.flaggedSuffix")}
+                  </Chip>
+                )}
               </Stack>
               <Button
                 size="sm"
                 variant={selectedTrack.status === "published" ? "secondary" : "primary"}
                 onClick={handleTogglePublish}
               >
-                {selectedTrack.status === "published" ? "非公開に戻す" : "公開する"}
+                {selectedTrack.status === "published"
+                  ? t("subtitle.unpublish")
+                  : t("subtitle.publish")}
               </Button>
             </Stack>
 
@@ -165,7 +174,11 @@ export default function SubtitleEditorModal({ content, onClose }: Props) {
                 >
                   <span
                     className="pechka-cue-time"
-                    title={cue.text !== cue.original_text ? `元: ${cue.original_text}` : undefined}
+                    title={
+                      cue.text !== cue.original_text
+                        ? `${t("subtitle.originalPrefix")}${cue.original_text}`
+                        : undefined
+                    }
                   >
                     {formatMs(cue.start_ms)} → {formatMs(cue.end_ms)}
                   </span>
@@ -182,12 +195,12 @@ export default function SubtitleEditorModal({ content, onClose }: Props) {
                   </div>
                   <Stack direction="row" gap="xs">
                     <IconButton
-                      label="この行の後に挿入"
+                      label={t("subtitle.insertAfter")}
                       icon={<Plus size={14} aria-hidden="true" />}
                       onClick={() => handleInsertAfter(cue)}
                     />
                     <IconButton
-                      label="削除"
+                      label={t("subtitle.delete")}
                       icon={<Trash2 size={14} aria-hidden="true" />}
                       onClick={() => handleDelete(cue)}
                     />

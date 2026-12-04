@@ -7,6 +7,8 @@ export interface NavigationStackState {
   index: number;
 }
 
+const BACK_PENDING_TIMEOUT_MS = 500;
+
 /**
  * パス遷移に応じてアプリ内履歴スタックを1ステップ進める純粋関数。
  * `isBack` が true の場合はブラウザ履歴の戻る/進む（または BackButton）に追従してインデックスを移動する。
@@ -57,42 +59,44 @@ export function useNavigationHistory(pathname: string) {
   const backTimerRef = useRef<number | null>(null);
   const [canGoBack, setCanGoBack] = useState(false);
 
-  const markBackNavigation = useCallback(() => {
-    pendingPopRef.current = true;
+  const clearBackTimer = useCallback(() => {
     if (backTimerRef.current !== null) {
       window.clearTimeout(backTimerRef.current);
+      backTimerRef.current = null;
     }
+  }, []);
+
+  const markBackNavigation = useCallback(() => {
+    pendingPopRef.current = true;
+    clearBackTimer();
     backTimerRef.current = window.setTimeout(() => {
       pendingPopRef.current = false;
       backTimerRef.current = null;
-    }, 500);
-  }, []);
+    }, BACK_PENDING_TIMEOUT_MS);
+  }, [clearBackTimer]);
 
   useEffect(() => {
     const handlePopState = () => {
-      pendingPopRef.current = true;
+      markBackNavigation();
     };
     window.addEventListener("popstate", handlePopState);
     return () => {
       window.removeEventListener("popstate", handlePopState);
-      if (backTimerRef.current !== null) {
-        window.clearTimeout(backTimerRef.current);
-      }
+      clearBackTimer();
     };
-  }, []);
+  }, [markBackNavigation, clearBackTimer]);
 
   useEffect(() => {
     const isBack = pendingPopRef.current;
     pendingPopRef.current = false;
-    if (isBack && backTimerRef.current !== null) {
-      window.clearTimeout(backTimerRef.current);
-      backTimerRef.current = null;
+    if (isBack) {
+      clearBackTimer();
     }
 
     const next = advanceNavigationStack(stateRef.current, pathname, isBack);
     stateRef.current = next;
     setCanGoBack(next.index > 0);
-  }, [pathname]);
+  }, [pathname, clearBackTimer]);
 
   return { canGoBack, markBackNavigation };
 }

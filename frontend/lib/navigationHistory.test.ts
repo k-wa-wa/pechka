@@ -92,4 +92,28 @@ describe("useNavigationHistory", () => {
     rerender({ path: "/admin" });
     expect(result.current.canGoBack).toBe(true);
   });
+
+  it("clears pending popstate flag via timer when pathname stays unchanged (e.g. query change)", () => {
+    vi.useFakeTimers();
+    const { result, rerender } = renderHook(({ path }) => useNavigationHistory(path), {
+      initialProps: { path: "/" },
+    });
+
+    // Simulate query-only popstate on "/" (pathname does not change)
+    act(() => {
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      vi.advanceTimersByTime(500);
+    });
+
+    // Subsequent forward navigation to /contents/vid001 must push onto stack (canGoBack=true)
+    rerender({ path: "/contents/vid001" });
+    expect(result.current.canGoBack).toBe(true);
+
+    // And going back returns to "/"
+    act(() => {
+      result.current.markBackNavigation();
+    });
+    rerender({ path: "/" });
+    expect(result.current.canGoBack).toBe(false);
+  });
 });

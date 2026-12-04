@@ -10,14 +10,15 @@ export type Translations = Record<string, string>;
 
 export const dictionaries: Record<Language, Translations> = {
   ja: {
-    // Header & Nav
+    // Nav
     "nav.home": "ホーム",
     "nav.admin": "管理画面",
-    "header.search": "検索",
-    "header.searchHint": "検索 (⌘K)",
-    "header.settings": "設定",
+    "nav.search": "検索",
+    "nav.searchHint": "検索 (⌘K)",
+    "nav.settings": "設定",
 
-    // @nuage/ui 共通ラベル
+    // Common & @nuage/ui shared labels
+    "common.itemsCount": "件",
     "ui.back": "戻る",
     "ui.close": "閉じる",
     "ui.loading": "読み込み中",
@@ -106,6 +107,21 @@ export const dictionaries: Record<Language, Translations> = {
     "admin.sort.titleAsc": "タイトル（昇順）",
     "admin.sort.titleDesc": "タイトル（降順）",
 
+    // Subtitle Editor Modal
+    "subtitle.titlePrefix": "字幕編集",
+    "subtitle.loading": "読み込み中...",
+    "subtitle.empty": "このコンテンツには字幕がありません",
+    "subtitle.statusPublished": "公開中",
+    "subtitle.statusDraft": "下書き",
+    "subtitle.linesUnit": "行",
+    "subtitle.flaggedPrefix": "要確認 ",
+    "subtitle.flaggedSuffix": "件",
+    "subtitle.publish": "公開する",
+    "subtitle.unpublish": "非公開に戻す",
+    "subtitle.originalPrefix": "元: ",
+    "subtitle.insertAfter": "この行の後に挿入",
+    "subtitle.delete": "削除",
+
     // Edit Modal
     "editModal.title": "コンテンツを編集",
     "editModal.fieldChannel": "チャンネル",
@@ -131,14 +147,15 @@ export const dictionaries: Record<Language, Translations> = {
     "uploadModal.fileHint": "対応形式: 動画 (mp4 等) / ドキュメント (.md, .pdf)",
   },
   en: {
-    // Header & Nav
+    // Nav
     "nav.home": "Home",
     "nav.admin": "Admin",
-    "header.search": "Search",
-    "header.searchHint": "Search (⌘K)",
-    "header.settings": "Settings",
+    "nav.search": "Search",
+    "nav.searchHint": "Search (⌘K)",
+    "nav.settings": "Settings",
 
-    // @nuage/ui shared labels
+    // Common & @nuage/ui shared labels
+    "common.itemsCount": "items",
     "ui.back": "Back",
     "ui.close": "Close",
     "ui.loading": "Loading",
@@ -226,6 +243,21 @@ export const dictionaries: Record<Language, Translations> = {
     "admin.sort.titleAsc": "Title (A–Z)",
     "admin.sort.titleDesc": "Title (Z–A)",
 
+    // Subtitle Editor Modal
+    "subtitle.titlePrefix": "Edit Subtitles",
+    "subtitle.loading": "Loading...",
+    "subtitle.empty": "No subtitles available for this content",
+    "subtitle.statusPublished": "Published",
+    "subtitle.statusDraft": "Draft",
+    "subtitle.linesUnit": "lines",
+    "subtitle.flaggedPrefix": "Flagged: ",
+    "subtitle.flaggedSuffix": "",
+    "subtitle.publish": "Publish",
+    "subtitle.unpublish": "Unpublish",
+    "subtitle.originalPrefix": "Original: ",
+    "subtitle.insertAfter": "Insert cue after",
+    "subtitle.delete": "Delete",
+
     // Edit Modal
     "editModal.title": "Edit Content",
     "editModal.fieldChannel": "Channel",
@@ -261,7 +293,7 @@ export function createNuageUILabels(t: (key: string) => string): NuageUILabels {
     clear: t("ui.clear"),
     tabs: t("ui.tabs"),
     resizeAside: t("ui.resizeAside"),
-    badgeCount: (count: number) => `${count} ${t("admin.itemsCount")}`,
+    badgeCount: (count: number) => `${count} ${t("common.itemsCount")}`,
     prevPage: t("ui.prevPage"),
     nextPage: t("ui.nextPage"),
     page: t("ui.page"),

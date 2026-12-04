@@ -18,7 +18,7 @@ export default function SearchModal({ isOpen, onClose }: Props) {
     <Modal
       open={isOpen}
       onClose={onClose}
-      title={t("header.search")}
+      title={t("nav.search")}
       closeLabel={t("ui.close")}
       elevated
       initialFocusRef={inputRef}

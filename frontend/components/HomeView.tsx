@@ -42,7 +42,7 @@ export default function HomeView({ gridItems, currentType }: Props) {
     <Page
       title={t("home.title")}
       titleAs="h1"
-      subtitle={`${gridItems.length} ${t("admin.itemsCount")}`}
+      subtitle={`${gridItems.length} ${t("common.itemsCount")}`}
       autoHideBars
       headerExtra={
         <Segmented
