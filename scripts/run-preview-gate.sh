@@ -10,19 +10,21 @@ WAIT_INTERVAL=60
 PR_NUMBER=""
 BASE_URL=""
 DO_CLEANUP=0
+CLEANUP_OLDER_THAN=0
 
 usage() {
   cat <<'EOF'
 使い方:
   ./scripts/run-preview-gate.sh <PR番号> [オプション]
   ./scripts/run-preview-gate.sh --base-url <URL> [オプション]
-  ./scripts/run-preview-gate.sh --cleanup
+  ./scripts/run-preview-gate.sh --cleanup [--older-than <MIN>]
 
 オプション:
   --base-url <URL>       Preview 環境のベース URL（例: https://pechka-pr-124.wpcapp.net）
   --wait-attempts <N>    起動待機の最大リトライ回数（既定: 10）
   --wait-interval <SEC>  起動待機のリトライ間隔秒数（既定: 60）
   --cleanup              一時領域配下の残存ゲート成果物・curl 一時ファイルを削除して終了
+  --older-than <MIN>     --cleanup 時に指定分数以上前に更新された項目のみ削除（既定: 0）
   -h, --help             使い方を表示して終了（終了コード 0）
 EOF
 }
@@ -44,7 +46,9 @@ TMP_BASE="$(normalize_tmp_base)"
 
 cleanup_tmp_artifacts() {
   local deleted=0
+  local skipped=0
   local path
+  local is_old=1
   shopt -s nullglob
   for path in \
     "${TMP_BASE}/pechka-preview-results-"* \
@@ -52,13 +56,36 @@ cleanup_tmp_artifacts() {
     "${TMP_BASE}/pechka-gate-curl-"* \
     "${TMP_BASE}/pechka-pw-"*; do
     if [ -e "${path}" ] || [ -L "${path}" ]; then
+      if [ "${CLEANUP_OLDER_THAN}" -gt 0 ]; then
+        if command -v python3 >/dev/null 2>&1; then
+          if python3 - "${path}" "${CLEANUP_OLDER_THAN}" <<'PY'
+import os, sys, time
+p, mins = sys.argv[1], int(sys.argv[2])
+st = os.lstat(p)
+sys.exit(0 if (time.time() - st.st_mtime) >= mins * 60 else 1)
+PY
+          then
+            is_old=1
+          else
+            is_old=0
+          fi
+        elif [ -z "$(find "${path}" -maxdepth 0 -mmin "+$((CLEANUP_OLDER_THAN - 1))" 2>/dev/null)" ]; then
+          is_old=0
+        else
+          is_old=1
+        fi
+        if [ "${is_old}" -eq 0 ]; then
+          skipped=$((skipped + 1))
+          continue
+        fi
+      fi
       rm -rf "${path}"
       echo "削除: ${path}"
       deleted=$((deleted + 1))
     fi
   done
   shopt -u nullglob
-  echo "クリーンアップ完了（削除対象: ${deleted} 件、基準: ${TMP_BASE}）"
+  echo "クリーンアップ完了（削除対象: ${deleted} 件, スキップ: ${skipped} 件, 基準: ${TMP_BASE}）"
 }
 
 parse_args() {
@@ -70,6 +97,20 @@ parse_args() {
         ;;
       --cleanup)
         DO_CLEANUP=1
+        shift
+        ;;
+      --older-than)
+        if [ "$#" -lt 2 ] || [ -z "${2}" ]; then
+          die_prereq "--older-than には 0 以上の整数が必要です。"
+        fi
+        CLEANUP_OLDER_THAN="$2"
+        shift 2
+        ;;
+      --older-than=*)
+        CLEANUP_OLDER_THAN="${1#--older-than=}"
+        if [ -z "${CLEANUP_OLDER_THAN}" ]; then
+          die_prereq "--older-than= には 0 以上の整数が必要です。"
+        fi
         shift
         ;;
       --base-url)
@@ -134,11 +175,20 @@ parse_args() {
     esac
   done
 
+  if ! [[ "${CLEANUP_OLDER_THAN}" =~ ^[0-9]+$ ]]; then
+    die_prereq "--older-than は 0 以上の整数で指定してください: ${CLEANUP_OLDER_THAN}"
+  fi
+  CLEANUP_OLDER_THAN="$((10#${CLEANUP_OLDER_THAN}))"
+
   if [ "${DO_CLEANUP}" -eq 1 ]; then
     if [ -n "${PR_NUMBER}" ] || [ -n "${BASE_URL}" ]; then
       die_prereq "--cleanup は <PR番号> や --base-url と同時に指定できません。"
     fi
     return 0
+  fi
+
+  if [ "${CLEANUP_OLDER_THAN}" -gt 0 ]; then
+    die_prereq "--older-than は --cleanup と組み合わせて指定してください。"
   fi
 
   if [ -n "${PR_NUMBER}" ] && [ -n "${BASE_URL}" ]; then
@@ -285,7 +335,7 @@ run_playwright_gate() {
   echo "E2E_STATUS=1"
   echo "PW_OUT_DIR=${pw_out_dir}"
   echo "PW_REPORT_DIR=${pw_report_dir}"
-  echo "後片付け: rm -rf \"${pw_out_dir}\" \"${pw_report_dir}\" または ./scripts/run-preview-gate.sh --cleanup"
+  echo "後片付け: rm -rf \"${pw_out_dir}\" \"${pw_report_dir}\""
   exit 1
 }
 
@@ -461,71 +511,95 @@ PY
   check_admin_contents
 
   # 3. メディア配信（HLS）
+  find_media_sid_from_file() {
+    local kind="$1" # public | admin
+    local json_file="$2"
+    local err_file="${curl_tmp_dir}/media_${kind}_err.log"
+    local sid=""
+    set +e
+    sid=$(python3 - "${BASE_URL}" "${kind}" "${json_file}" <<'PY'
+import json, sys, urllib.error, urllib.request
+
+base_url, kind, path = sys.argv[1], sys.argv[2], sys.argv[3]
+with open(path, "r", encoding="utf-8") as f:
+    data = json.load(f)
+
+if kind == "public":
+    if not isinstance(data, list):
+        print("GET /api/v1/contents?limit=100 -> レスポンスが JSON 配列ではありません", file=sys.stderr)
+        sys.exit(1)
+    items = data
+else:
+    if not isinstance(data, dict) or not isinstance(data.get("contents"), list):
+        print("GET /api/v1/admin/contents?limit=100 -> レスポンスに contents 配列がありません", file=sys.stderr)
+        sys.exit(1)
+    items = data["contents"]
+
+for item in items:
+    if not isinstance(item, dict):
+        continue
+    if item.get("status") != "ready" or item.get("content_type") not in ("video", "vr360"):
+        continue
+    if kind == "admin" and item.get("archived_at"):
+        continue
+    sid = item.get("short_id")
+    if not sid:
+        continue
+    url = f"{base_url}/api/v1/contents/{sid}/variants"
+    try:
+        with urllib.request.urlopen(url, timeout=15) as resp:
+            if resp.status != 200:
+                print(f"GET /api/v1/contents/{sid}/variants -> HTTP {resp.status}", file=sys.stderr)
+                sys.exit(1)
+            variants = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        print(f"GET /api/v1/contents/{sid}/variants -> HTTP {e.code}", file=sys.stderr)
+        sys.exit(1)
+    except Exception as e:
+        print(f"GET /api/v1/contents/{sid}/variants -> 通信または解析エラー: {e}", file=sys.stderr)
+        sys.exit(1)
+    if not isinstance(variants, list):
+        print(f"GET /api/v1/contents/{sid}/variants -> レスポンスが JSON 配列ではありません", file=sys.stderr)
+        sys.exit(1)
+    if len(variants) > 0:
+        print(sid)
+        sys.exit(0)
+PY
+    2>"${err_file}")
+    local rc=$?
+    set -e
+    if [ "${rc}" -ne 0 ]; then
+      media_err=$(cat "${err_file}" 2>/dev/null || true)
+      record_failure "${media_err:-${kind} コンテンツの variants 探索に失敗しました (${json_file})}"
+      return 1
+    fi
+    printf '%s\n' "${sid}"
+    return 0
+  }
+
   local pub_all_file="${curl_tmp_dir}/public_contents_100.json"
   local admin_all_file="${curl_tmp_dir}/admin_contents_100.json"
   local pub_all_code
+  local pub_all_ok=0
   pub_all_code=$(fetch_to_file "${BASE_URL}/api/v1/contents?limit=100" "${pub_all_file}")
 
   local media_sid=""
-  if [ "${pub_all_code}" = "200" ]; then
-    media_sid=$(python3 - "${BASE_URL}" "${pub_all_file}" <<'PY' || true
-import json, sys, urllib.request
-
-base_url, path = sys.argv[1], sys.argv[2]
-with open(path, "r", encoding="utf-8") as f:
-    items = json.load(f)
-if not isinstance(items, list):
-    sys.exit(0)
-for item in items:
-    if isinstance(item, dict) and item.get("status") == "ready" and item.get("content_type") in ("video", "vr360"):
-        sid = item.get("short_id")
-        if not sid:
-            continue
-        try:
-            with urllib.request.urlopen(f"{base_url}/api/v1/contents/{sid}/variants", timeout=15) as resp:
-                if resp.status == 200:
-                    variants = json.loads(resp.read().decode("utf-8"))
-                    if isinstance(variants, list) and len(variants) > 0:
-                        print(sid)
-                        sys.exit(0)
-        except Exception:
-            continue
-PY
-    )
+  local media_err=""
+  if [ "${pub_all_code}" != "200" ]; then
+    record_failure "GET /api/v1/contents?limit=100 -> HTTP ${pub_all_code} (期待: 200)"
+  else
+    if media_sid=$(find_media_sid_from_file "public" "${pub_all_file}"); then
+      pub_all_ok=1
+    fi
   fi
 
-  if [ -z "${media_sid}" ]; then
+  if [ -z "${media_sid}" ] && [ -z "${media_err}" ]; then
     local admin_all_code
     admin_all_code=$(fetch_to_file "${BASE_URL}/api/v1/admin/contents?limit=100" "${admin_all_file}")
-    if [ "${admin_all_code}" = "200" ]; then
-      media_sid=$(python3 - "${BASE_URL}" "${admin_all_file}" <<'PY' || true
-import json, sys, urllib.request
-
-base_url, path = sys.argv[1], sys.argv[2]
-with open(path, "r", encoding="utf-8") as f:
-    data = json.load(f)
-items = data.get("contents", []) if isinstance(data, dict) else []
-for item in items:
-    if (
-        isinstance(item, dict)
-        and item.get("status") == "ready"
-        and not item.get("archived_at")
-        and item.get("content_type") in ("video", "vr360")
-    ):
-        sid = item.get("short_id")
-        if not sid:
-            continue
-        try:
-            with urllib.request.urlopen(f"{base_url}/api/v1/contents/{sid}/variants", timeout=15) as resp:
-                if resp.status == 200:
-                    variants = json.loads(resp.read().decode("utf-8"))
-                    if isinstance(variants, list) and len(variants) > 0:
-                        print(sid)
-                        sys.exit(0)
-        except Exception:
-            continue
-PY
-      )
+    if [ "${admin_all_code}" != "200" ]; then
+      record_failure "GET /api/v1/admin/contents?limit=100 -> HTTP ${admin_all_code} (期待: 200)"
+    else
+      media_sid=$(find_media_sid_from_file "admin" "${admin_all_file}" || true)
     fi
   fi
 
@@ -603,7 +677,7 @@ PY
         fi
       fi
     fi
-  else
+  elif [ -z "${media_err}" ]; then
     echo "INFO: ready な動画/vr360 コンテンツ（バリアントあり）が見つからないため、HLS 配信の正常系検証は未確認です。"
   fi
 
@@ -618,7 +692,7 @@ PY
 
   # 4. 公開コンテンツ詳細（一覧に ready があるとき）
   local pub_sid=""
-  if [ "${pub_all_code}" = "200" ]; then
+  if [ "${pub_all_ok}" -eq 1 ]; then
     pub_sid=$(python3 - "${pub_all_file}" <<'PY' || true
 import json, sys
 with open(sys.argv[1], "r", encoding="utf-8") as f:
@@ -677,7 +751,7 @@ PY
         echo "OK: GET ${thumb_path} (HTTP 200, Content-Type: ${thumb_ct})"
       fi
     fi
-  else
+  elif [ "${pub_all_ok}" -eq 1 ]; then
     echo "INFO: 公開一覧に ready コンテンツが存在しないため、公開詳細・サムネイルの検証は未確認です。"
   fi
 
@@ -690,7 +764,7 @@ PY
   echo "CURL_FALLBACK_STATUS=1"
   echo "CURL_TMP_DIR=${curl_tmp_dir}"
   echo "失敗項目数: ${failed}"
-  echo "後片付け: rm -rf \"${curl_tmp_dir}\" または ./scripts/run-preview-gate.sh --cleanup"
+  echo "後片付け: rm -rf \"${curl_tmp_dir}\""
   exit 1
 }
 

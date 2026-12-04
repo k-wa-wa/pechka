@@ -3,11 +3,13 @@
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import threading
+import time
 import unittest
 
 
@@ -129,6 +131,9 @@ class MockPreviewServer:
                     return
 
                 if self.path == "/api/v1/contents/vid1/variants":
+                    if mode_now == "variants_500":
+                        self._send_json(500, {"error": "variants internal error"})
+                        return
                     self._send_json(200, [{"variant_type": "720p", "hls_key": "hls/vid1/720p.m3u8"}])
                     return
 
@@ -211,8 +216,6 @@ class RunPreviewGateTests(unittest.TestCase):
         extra_env: dict[str, str] | None = None,
         cwd: Path | None = None,
     ) -> subprocess.CompletedProcess[str]:
-        import os
-
         env = os.environ.copy()
         env["TMPDIR"] = str(self.tmpdir)
         if extra_env:
@@ -225,6 +228,45 @@ class RunPreviewGateTests(unittest.TestCase):
             capture_output=True,
             check=False,
         )
+
+    def _setup_fake_playwright_toolchain(self, npm_exit: int, pw_exit: int) -> tuple[Path, Path]:
+        fake_bin = self.tmpdir / "fake-bin"
+        fake_bin.mkdir(parents=True, exist_ok=True)
+        fake_chromium = fake_bin / "chromium"
+        fake_chromium.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+        fake_chromium.chmod(0o755)
+
+        fake_npm = fake_bin / "npm"
+        fake_npm.write_text(
+            f"""#!/usr/bin/env bash
+set -euo pipefail
+prefix=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --prefix)
+      prefix="$2"
+      shift 2
+      ;;
+    *)
+      shift
+      ;;
+  esac
+done
+if [ "{npm_exit}" -ne 0 ]; then
+  exit {npm_exit}
+fi
+mkdir -p "${{prefix}}/node_modules/.bin"
+cat <<'PW' > "${{prefix}}/node_modules/.bin/playwright"
+#!/usr/bin/env bash
+exit {pw_exit}
+PW
+chmod 0755 "${{prefix}}/node_modules/.bin/playwright"
+exit 0
+""",
+            encoding="utf-8",
+        )
+        fake_npm.chmod(0o755)
+        return fake_bin, fake_chromium
 
     def test_bash_syntax(self) -> None:
         res = subprocess.run(["bash", "-n", str(SCRIPT_PATH)], text=True, capture_output=True, check=False)
@@ -318,6 +360,106 @@ class RunPreviewGateTests(unittest.TestCase):
         for d in targets:
             self.assertFalse(d.exists(), f"{d} should be deleted")
         self.assertTrue(unrelated.exists())
+
+    def test_cleanup_older_than_respects_mtime(self) -> None:
+        old_dir = self.tmpdir / "pechka-preview-results-old"
+        fresh_dir = self.tmpdir / "pechka-preview-results-fresh"
+        old_dir.mkdir()
+        fresh_dir.mkdir()
+        old_ts = time.time() - (70 * 60)
+        os.utime(old_dir, (old_ts, old_ts))
+
+        res = self._run_gate(["--cleanup", "--older-than", "60"])
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertFalse(old_dir.exists())
+        self.assertTrue(fresh_dir.exists())
+
+    def test_curl_fallback_variants_500_is_not_hidden(self) -> None:
+        with MockPreviewServer(mode="variants_500") as srv:
+            res = self._run_gate(
+                ["--base-url", srv.base_url, "--wait-attempts", "1", "--wait-interval", "0"],
+                extra_env={"CHROMIUM_PATH": ""},
+            )
+            self.assertEqual(res.returncode, 1, f"stdout={res.stdout}\nstderr={res.stderr}")
+            self.assertIn("CURL_FALLBACK_STATUS=1", res.stdout)
+            self.assertIn("/variants -> HTTP 500", res.stderr)
+
+    def test_playwright_success_cleans_up_tmp_pw_and_artifacts(self) -> None:
+        fake_bin, fake_chromium = self._setup_fake_playwright_toolchain(npm_exit=0, pw_exit=0)
+        with MockPreviewServer(mode="ok") as srv:
+            res = self._run_gate(
+                ["--base-url", srv.base_url, "--wait-attempts", "1", "--wait-interval", "0"],
+                extra_env={
+                    "CHROMIUM_PATH": str(fake_chromium),
+                    "PATH": f"{fake_bin}:{os.environ['PATH']}",
+                },
+            )
+            self.assertEqual(res.returncode, 0, f"stdout={res.stdout}\nstderr={res.stderr}")
+            self.assertIn("E2E_STATUS=0", res.stdout)
+            self.assertEqual(list(self.tmpdir.glob("pechka-pw-*")), [])
+            self.assertEqual(list(self.tmpdir.glob("pechka-preview-results-*")), [])
+            self.assertEqual(list(self.tmpdir.glob("pechka-preview-report-*")), [])
+
+    def test_playwright_failure_keeps_evidence_and_deletes_tmp_pw(self) -> None:
+        fake_bin, fake_chromium = self._setup_fake_playwright_toolchain(npm_exit=0, pw_exit=1)
+        with MockPreviewServer(mode="ok") as srv:
+            res = self._run_gate(
+                ["--base-url", srv.base_url, "--wait-attempts", "1", "--wait-interval", "0"],
+                extra_env={
+                    "CHROMIUM_PATH": str(fake_chromium),
+                    "PATH": f"{fake_bin}:{os.environ['PATH']}",
+                },
+            )
+            self.assertEqual(res.returncode, 1, f"stdout={res.stdout}\nstderr={res.stderr}")
+            self.assertIn("E2E_STATUS=1", res.stdout)
+            self.assertEqual(list(self.tmpdir.glob("pechka-pw-*")), [])
+            results = list(self.tmpdir.glob("pechka-preview-results-*"))
+            reports = list(self.tmpdir.glob("pechka-preview-report-*"))
+            self.assertEqual(len(results), 1)
+            self.assertEqual(len(reports), 1)
+            self.assertIn(f"PW_OUT_DIR={results[0]}", res.stdout)
+            self.assertIn(f"PW_REPORT_DIR={reports[0]}", res.stdout)
+
+    def test_playwright_npm_install_failure_returns_exit_2_and_cleans_up(self) -> None:
+        fake_bin, fake_chromium = self._setup_fake_playwright_toolchain(npm_exit=1, pw_exit=0)
+        with MockPreviewServer(mode="ok") as srv:
+            res = self._run_gate(
+                ["--base-url", srv.base_url, "--wait-attempts", "1", "--wait-interval", "0"],
+                extra_env={
+                    "CHROMIUM_PATH": str(fake_chromium),
+                    "PATH": f"{fake_bin}:{os.environ['PATH']}",
+                },
+            )
+            self.assertEqual(res.returncode, 2, f"stdout={res.stdout}\nstderr={res.stderr}")
+            self.assertEqual(list(self.tmpdir.glob("pechka-pw-*")), [])
+            self.assertEqual(list(self.tmpdir.glob("pechka-preview-results-*")), [])
+            self.assertEqual(list(self.tmpdir.glob("pechka-preview-report-*")), [])
+
+    def test_playwright_command_126_127_returns_exit_2_and_cleans_up(self) -> None:
+        for pw_exit in (126, 127):
+            with self.subTest(pw_exit=pw_exit):
+                fake_bin, fake_chromium = self._setup_fake_playwright_toolchain(
+                    npm_exit=0, pw_exit=pw_exit
+                )
+                with MockPreviewServer(mode="ok") as srv:
+                    res = self._run_gate(
+                        [
+                            "--base-url",
+                            srv.base_url,
+                            "--wait-attempts",
+                            "1",
+                            "--wait-interval",
+                            "0",
+                        ],
+                        extra_env={
+                            "CHROMIUM_PATH": str(fake_chromium),
+                            "PATH": f"{fake_bin}:{os.environ['PATH']}",
+                        },
+                    )
+                    self.assertEqual(res.returncode, 2, f"stdout={res.stdout}\nstderr={res.stderr}")
+                    self.assertEqual(list(self.tmpdir.glob("pechka-pw-*")), [])
+                    self.assertEqual(list(self.tmpdir.glob("pechka-preview-results-*")), [])
+                    self.assertEqual(list(self.tmpdir.glob("pechka-preview-report-*")), [])
 
 
 if __name__ == "__main__":

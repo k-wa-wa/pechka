@@ -55,12 +55,12 @@ test.describe("Preview メディア配信（HLS・サムネイル）", () => {
 
         for (const shortId of candidates) {
           const detailRes = await request.get(`${previewBaseUrl}/api/v1/contents/${shortId}`);
-          if (detailRes.status() !== 200) continue;
+          expect(detailRes.status()).toBe(200);
 
           const variantsRes = await request.get(
             `${previewBaseUrl}/api/v1/contents/${shortId}/variants`,
           );
-          if (variantsRes.status() !== 200) continue;
+          expect(variantsRes.status()).toBe(200);
 
           const variants = (await variantsRes.json()) as VariantInfo[];
           if (variants.length > 0) {
