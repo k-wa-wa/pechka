@@ -23,13 +23,13 @@ test.describe("Preview 管理画面一覧・書き込みジャーニー", () => 
       await page.goto(`${previewBaseUrl}/admin`);
       await expect(page.locator("h1")).toContainText(/Admin Panel|管理画面/);
       await expect(page.getByText(/\d+\s*(items|件)/)).toBeVisible();
-      await expect(page.locator("tbody tr.admin-table-row").first()).toBeVisible();
+      await expect(page.locator("tbody tr").first()).toBeVisible();
     });
 
     await test.step("並び順を切り替え（title_asc → updated_desc）テーブル更新を確認する", async () => {
       const sortSelect = page.getByLabel(/Sort by|並び替え/);
       await expect(sortSelect).toBeVisible();
-      const titleCells = page.locator("tbody tr.admin-table-row td:first-child");
+      const titleCells = page.locator("tbody tr td:first-child");
 
       const sortAscPromise = page.waitForResponse(
         (res) =>
@@ -149,7 +149,7 @@ test.describe("Preview 管理画面一覧・書き込みジャーニー", () => 
         (res) =>
           res.url().includes("/api/v1/admin/contents/upload") && res.request().method() === "POST",
       );
-      await dialog.locator("button.upload-submit-btn").click();
+      await dialog.getByRole("button", { name: /^(アップロード|Upload)$/ }).click();
       const uploadRes = await uploadPromise;
       expect(uploadRes.status()).toBe(201);
 
@@ -160,7 +160,7 @@ test.describe("Preview 管理画面一覧・書き込みジャーニー", () => 
       shortId = uploadJson.content.short_id;
       previewData.trackContentId(contentId);
 
-      const createdRow = page.locator("tr.admin-table-row", { hasText: initialTitle });
+      const createdRow = page.locator("tbody tr", { hasText: initialTitle });
       await expect(createdRow).toBeVisible();
       await expect(createdRow).toContainText("Ready");
       await expect(createdRow).toContainText("Document");
@@ -188,7 +188,9 @@ test.describe("Preview 管理画面一覧・書き込みジャーニー", () => 
       await expect(page.locator("h1")).toHaveText(initialTitle);
       await expect(page.getByText(description)).toBeVisible();
       await expect(page.getByText(`#${tag}`)).toBeVisible();
-      await expect(page.locator('a[href="/channels/tech-feed"]')).toBeVisible();
+      await expect(
+        page.locator('main a.pechka-channel-badge[href="/channels/tech-feed"]'),
+      ).toBeVisible();
       await expect(page.getByText(markdownMarker)).toBeVisible();
 
       const docRes = await request.get(
@@ -201,12 +203,15 @@ test.describe("Preview 管理画面一覧・書き込みジャーニー", () => 
     await test.step("Step 3: SearchModal で検索し詳細ページへ遷移する", async () => {
       await previewData.waitForSearchHit(previewData.searchKeyword, shortId);
 
-      await page.locator("header button.header-btn").click();
+      await page
+        .locator(".nui-split-sidebar")
+        .getByRole("button", { name: /Search|検索/ })
+        .click();
       const searchDialog = page.getByRole("dialog");
       await expect(searchDialog).toBeVisible();
 
       await searchDialog.getByPlaceholder(/検索|Search/).fill(previewData.searchKeyword);
-      const hitLink = searchDialog.locator(`a.search-result-item[href="/contents/${shortId}"]`);
+      const hitLink = searchDialog.locator(`a[href="/contents/${shortId}"]`);
       await expect(hitLink).toBeVisible();
       await expect(hitLink).toContainText(initialTitle);
 
@@ -217,9 +222,9 @@ test.describe("Preview 管理画面一覧・書き込みジャーニー", () => 
 
     await test.step("Step 4: /admin でタイトル・チャンネルを編集し同期を確認する", async () => {
       await page.goto(`${previewBaseUrl}/admin`);
-      const row = page.locator("tr.admin-table-row", { hasText: initialTitle });
+      const row = page.locator("tbody tr", { hasText: initialTitle });
       await expect(row).toBeVisible();
-      await row.locator('button:has-text("編集"), button:has-text("Edit")').click();
+      await row.getByRole("button", { name: /^(編集|Edit)$/ }).click();
 
       const editDialog = page.getByRole("dialog");
       await expect(editDialog).toBeVisible();
@@ -231,7 +236,7 @@ test.describe("Preview 管理画面一覧・書き込みジャーニー", () => 
           res.url().includes(`/api/v1/admin/contents/${contentId}`) &&
           res.request().method() === "PUT",
       );
-      await editDialog.locator("button.edit-save-btn").click();
+      await editDialog.getByRole("button", { name: /^(保存|Save)$/ }).click();
       expect((await putPromise).status()).toBe(200);
       await expect(editDialog).toHaveCount(0);
 
@@ -241,7 +246,7 @@ test.describe("Preview 管理画面一覧・書き込みジャーニー", () => 
       );
       await page.reload();
 
-      const updatedRow = page.locator("tr.admin-table-row", { hasText: updatedTitle });
+      const updatedRow = page.locator("tbody tr", { hasText: updatedTitle });
       await expect(updatedRow).toBeVisible();
       await expect(updatedRow).toContainText("bluray");
 
@@ -257,46 +262,54 @@ test.describe("Preview 管理画面一覧・書き込みジャーニー", () => 
 
       await page.goto(`${previewBaseUrl}/contents/${shortId}`);
       await expect(page.locator("h1")).toHaveText(updatedTitle);
-      await expect(page.locator('a[href="/channels/bluray"]')).toBeVisible();
+      await expect(
+        page.locator('main a.pechka-channel-badge[href="/channels/bluray"]'),
+      ).toBeVisible();
     });
 
     await test.step("Step 5: コンテンツをアーカイブおよびアーカイブ解除し公開状態の変化を確認する", async () => {
       await page.goto(`${previewBaseUrl}/admin`);
-      const row = page.locator("tr.admin-table-row", { hasText: updatedTitle });
+      const row = page.locator("tbody tr", { hasText: updatedTitle });
       await expect(row).toBeVisible();
 
-      page.once("dialog", (dialog) => dialog.accept());
+      await row.getByRole("button", { name: /^(Archive|アーカイブ)$/ }).click();
+      const archiveDialog = page.getByRole("dialog", { name: /^(Archive|アーカイブ)$/ });
+      await expect(archiveDialog).toBeVisible();
       const archivePromise = page.waitForResponse(
         (res) =>
           res.url().includes(`/api/v1/admin/contents/${contentId}/archive`) &&
           res.request().method() === "POST",
       );
-      await row.locator("button.admin-archive-btn").click();
+      await archiveDialog.getByRole("button", { name: /^(Archive|アーカイブ)$/ }).click();
       expect((await archivePromise).status()).toBe(200);
+      await expect(archiveDialog).toHaveCount(0);
 
       await expect(row).toContainText(/Archived|アーカイブ済み/);
-      await expect(row.locator("button.admin-archive-btn")).toHaveText(/Unarchive|アーカイブ解除/);
+      await expect(row.getByRole("button", { name: /^(Unarchive|アーカイブ解除)$/ })).toBeVisible();
 
       await previewData.waitForPublicContentHidden(shortId);
       await previewData.waitForAdminContent(contentId, (c) => Boolean(c.archived_at));
 
       await page.reload();
-      const archivedRow = page.locator("tr.admin-table-row", { hasText: updatedTitle });
+      const archivedRow = page.locator("tbody tr", { hasText: updatedTitle });
       await expect(archivedRow).toContainText(/Archived|アーカイブ済み/);
 
-      page.once("dialog", (dialog) => dialog.accept());
+      await archivedRow.getByRole("button", { name: /^(Unarchive|アーカイブ解除)$/ }).click();
+      const unarchiveDialog = page.getByRole("dialog", { name: /^(Unarchive|アーカイブ解除)$/ });
+      await expect(unarchiveDialog).toBeVisible();
       const unarchivePromise = page.waitForResponse(
         (res) =>
           res.url().includes(`/api/v1/admin/contents/${contentId}/unarchive`) &&
           res.request().method() === "POST",
       );
-      await archivedRow.locator("button.admin-archive-btn").click();
+      await unarchiveDialog.getByRole("button", { name: /^(Unarchive|アーカイブ解除)$/ }).click();
       expect((await unarchivePromise).status()).toBe(200);
+      await expect(unarchiveDialog).toHaveCount(0);
 
       await expect(archivedRow).not.toContainText(/Archived|アーカイブ済み/);
-      await expect(archivedRow.locator("button.admin-archive-btn")).toHaveText(
-        /^(Archive|アーカイブ)$/,
-      );
+      await expect(
+        archivedRow.getByRole("button", { name: /^(Archive|アーカイブ)$/ }),
+      ).toBeVisible();
       await previewData.waitForPublicContent(shortId, (c) => c.status === "ready");
     });
 
@@ -308,7 +321,7 @@ test.describe("Preview 管理画面一覧・書き込みジャーニー", () => 
       await previewData.waitForPublicContentHidden(shortId);
 
       await page.reload();
-      await expect(page.locator("tr.admin-table-row", { hasText: updatedTitle })).toHaveCount(0);
+      await expect(page.locator("tbody tr", { hasText: updatedTitle })).toHaveCount(0);
 
       const publicCheck = await request.get(`${previewBaseUrl}/api/v1/contents/${shortId}`);
       expect(publicCheck.status()).toBe(404);

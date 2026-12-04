@@ -11,6 +11,7 @@ export default defineConfig({
     include: [
       "components/**/*.test.{ts,tsx}",
       "lib/**/*.test.{ts,tsx}",
+      "scripts/**/*.test.ts",
       "e2e-preview/**/*.test.ts",
     ],
     exclude: ["e2e/**/*", "node_modules/**/*", ".next/**/*"],

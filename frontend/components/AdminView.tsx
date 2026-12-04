@@ -1,5 +1,6 @@
 "use client";
 
+import { Alert, Chip, Container, Page, Pagination, Stack } from "@nuage/ui";
 import { useState } from "react";
 import AdminTable from "@/components/AdminTable";
 import { getAdminContents } from "@/lib/api";
@@ -112,105 +113,43 @@ export default function AdminView({
   }
 
   return (
-    <div
-      style={{
-        maxWidth: 1280,
-        margin: "0 auto",
-        padding: "32px 24px",
-      }}
-    >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          marginBottom: 24,
-        }}
-      >
-        <h1
-          style={{
-            margin: 0,
-            fontSize: 22,
-            fontWeight: 700,
-            color: "var(--fg)",
-          }}
-        >
-          {t("admin.title")}
-        </h1>
-        <span style={{ fontSize: 14, color: "var(--muted)" }}>
+    <Page
+      title={t("admin.title")}
+      titleAs="h1"
+      autoHideBars
+      end={
+        <Chip>
           {currentTotal} {t("admin.itemsCount")}
-        </span>
-      </div>
+        </Chip>
+      }
+    >
+      <Container maxWidth="lg">
+        <Stack gap="md">
+          <AdminTable
+            initialContents={items}
+            channels={channels}
+            sort={currentSort}
+            onSortChange={handleSortChange}
+            sortDisabled={loading}
+            onUploaded={() => setCurrentTotal((prev) => prev + 1)}
+          />
 
-      <AdminTable
-        initialContents={items}
-        channels={channels}
-        sort={currentSort}
-        onSortChange={handleSortChange}
-        sortDisabled={loading}
-        onUploaded={() => setCurrentTotal((t) => t + 1)}
-      />
+          <Pagination
+            page={currentPage}
+            totalPages={totalPages}
+            hasPrev={currentHasPrev}
+            hasNext={currentHasNext}
+            onPrev={handlePrev}
+            onNext={handleNext}
+            prevLabel={t("admin.pagination.prev")}
+            nextLabel={t("admin.pagination.next")}
+            pageLabel={t("admin.pagination.pageLabel")}
+            disabled={loading}
+          />
 
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 12,
-          marginTop: 20,
-        }}
-      >
-        <button
-          onClick={handlePrev}
-          disabled={loading || !currentHasPrev}
-          style={{
-            padding: "6px 14px",
-            borderRadius: "var(--radius-md)",
-            border: "1px solid var(--line)",
-            backgroundColor: "transparent",
-            color: !currentHasPrev ? "var(--muted-border)" : "var(--fg)",
-            cursor: loading || !currentHasPrev ? "not-allowed" : "pointer",
-            fontSize: 13,
-            transition: "all 0.15s",
-          }}
-        >
-          {t("admin.pagination.prev")}
-        </button>
-
-        <span style={{ fontSize: 13, color: "var(--muted)" }}>
-          {t("admin.pagination.pageLabel")} {currentPage} / {totalPages}
-        </span>
-
-        <button
-          onClick={handleNext}
-          disabled={loading || !currentHasNext}
-          style={{
-            padding: "6px 14px",
-            borderRadius: "var(--radius-md)",
-            border: "1px solid var(--line)",
-            backgroundColor: "transparent",
-            color: !currentHasNext ? "var(--muted-border)" : "var(--fg)",
-            cursor: loading || !currentHasNext ? "not-allowed" : "pointer",
-            fontSize: 13,
-            transition: "all 0.15s",
-          }}
-        >
-          {t("admin.pagination.next")}
-        </button>
-      </div>
-
-      {error && (
-        <div
-          style={{
-            textAlign: "center",
-            marginTop: 12,
-            fontSize: 13,
-            color: "var(--warn)",
-          }}
-        >
-          {t("admin.pagination.loadError")}
-        </div>
-      )}
-    </div>
+          {error && <Alert tone="warn">{t("admin.pagination.loadError")}</Alert>}
+        </Stack>
+      </Container>
+    </Page>
   );
 }

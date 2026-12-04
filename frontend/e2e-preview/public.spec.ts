@@ -9,11 +9,11 @@ test.describe("Preview 公開ページ・設定・API 境界異常系", () => {
   }) => {
     await test.step("/ を開きヘッダー・見出し・フィルタバーを確認する", async () => {
       await page.goto(`${previewBaseUrl}/`);
-      await expect(page.locator("header a", { hasText: "pechka" })).toBeVisible();
+      await expect(page.locator("a.pechka-brand-link", { hasText: "pechka" })).toBeVisible();
       await expect(page.locator("h1")).toContainText(/Contents|コンテンツ一覧/);
-      await expect(page.locator("button.filter-chip", { hasText: /All|すべて/ })).toBeVisible();
-      await expect(page.locator("button.filter-chip", { hasText: "Video" })).toBeVisible();
-      await expect(page.locator("button.filter-chip", { hasText: "Document" })).toBeVisible();
+      await expect(page.getByRole("tab", { name: /^(All|すべて)$/ })).toBeVisible();
+      await expect(page.getByRole("tab", { name: "Video" })).toBeVisible();
+      await expect(page.getByRole("tab", { name: "Document" })).toBeVisible();
     });
 
     await test.step("公開済みコンテンツが存在する場合にカード遷移・チャンネルページ・種別フィルタを確認する", async () => {
@@ -48,11 +48,11 @@ test.describe("Preview 公開ページ・設定・API 境界異常系", () => {
         await page.goto(`${previewBaseUrl}/`);
       }
 
-      await page.locator("button.filter-chip", { hasText: "Video" }).click();
+      await page.getByRole("tab", { name: "Video" }).click();
       await expect(page).toHaveURL(/\?type=video$/);
       await expect(page.locator("h1")).toContainText(/Contents|コンテンツ一覧/);
 
-      await page.locator("button.filter-chip", { hasText: /All|すべて/ }).click();
+      await page.getByRole("tab", { name: /^(All|すべて)$/ }).click();
       await expect(page).toHaveURL(`${previewBaseUrl}/`);
 
       const targetShortId = readyItems[0].short_id;
@@ -82,25 +82,41 @@ test.describe("Preview 公開ページ・設定・API 境界異常系", () => {
       await page.goto(`${previewBaseUrl}/`);
       await expect(page.locator("h1")).toBeVisible();
 
-      await page.locator('button[title="設定"], button[title="Settings"]').click();
-      await expect(page.locator("h2", { hasText: /設定|Settings/ })).toBeVisible();
+      await page
+        .locator(
+          '.nui-split-sidebar button[title="設定"], .nui-split-sidebar button[title="Settings"]',
+        )
+        .click();
+      const settingsDialog = page.getByRole("dialog", { name: /^(Settings|設定)$/ });
+      await expect(settingsDialog).toBeVisible();
 
-      await page.locator("button.settings-lang-btn", { hasText: "日本語" }).click();
+      await settingsDialog.getByRole("button", { name: /日本語/ }).click();
       await expect(page.locator("h1")).toHaveText("コンテンツ一覧");
-      await expect(page.locator('header nav a[href="/admin"]')).toHaveText("管理画面");
+      await expect(page.locator('.nui-split-sidebar a[href="/admin"]')).toHaveText("管理画面");
 
-      await page.locator("button.settings-close-action-btn").click();
+      await settingsDialog
+        .locator(".nui-modal-footer")
+        .getByRole("button", { name: /^(Close|閉じる)$/ })
+        .click();
       await page.reload();
 
       const storedJa = await page.evaluate(() => localStorage.getItem("pechka_lang"));
       expect(storedJa).toBe("ja");
       await expect(page.locator("h1")).toHaveText("コンテンツ一覧");
 
-      await page.locator('button[title="設定"], button[title="Settings"]').click();
-      await page.locator("button.settings-lang-btn", { hasText: "English" }).click();
+      await page
+        .locator(
+          '.nui-split-sidebar button[title="設定"], .nui-split-sidebar button[title="Settings"]',
+        )
+        .click();
+      const settingsDialogJa = page.getByRole("dialog", { name: /^(Settings|設定)$/ });
+      await settingsDialogJa.getByRole("button", { name: /English/ }).click();
       await expect(page.locator("h1")).toHaveText("Contents");
-      await expect(page.locator('header nav a[href="/admin"]')).toHaveText("Admin");
-      await page.locator("button.settings-close-action-btn").click();
+      await expect(page.locator('.nui-split-sidebar a[href="/admin"]')).toHaveText("Admin");
+      await settingsDialogJa
+        .locator(".nui-modal-footer")
+        .getByRole("button", { name: /^(Close|閉じる)$/ })
+        .click();
 
       const storedEn = await page.evaluate(() => localStorage.getItem("pechka_lang"));
       expect(storedEn).toBe("en");

@@ -1,8 +1,19 @@
 "use client";
 
-import Link from "next/link";
+import {
+  BackButton,
+  Card,
+  Chip,
+  Container,
+  EmptyState,
+  Grid,
+  Page,
+  Segmented,
+  type SegmentOption,
+  Stack,
+} from "@nuage/ui";
+import { useRouter } from "next/navigation";
 import ContentCard from "@/components/ContentCard";
-import FilterBar from "@/components/FilterBar";
 import { CONTENT_TYPES } from "@/components/HomeView";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import type { Channel, MongoContent } from "@/lib/types";
@@ -14,138 +25,59 @@ interface Props {
 }
 
 export default function ChannelView({ channel, contents, currentType }: Props) {
+  const router = useRouter();
   const { t } = useLanguage();
 
+  const options: SegmentOption<string>[] = CONTENT_TYPES.map((opt) => ({
+    value: opt.value,
+    label: opt.labelKey ? t(opt.labelKey) : (opt.label ?? ""),
+  }));
+
+  function handleTypeChange(value: string) {
+    const basePath = `/channels/${channel.id}`;
+    router.push(value ? `${basePath}?type=${encodeURIComponent(value)}` : basePath);
+  }
+
   return (
-    <div
-      style={{
-        maxWidth: 1280,
-        margin: "0 auto",
-        padding: "32px 24px",
-      }}
-    >
-      {/* Channel Header */}
-      <div
-        style={{
-          backgroundColor: "var(--card)",
-          border: "1px solid var(--line)",
-          borderRadius: "var(--radius-lg)",
-          padding: "24px",
-          marginBottom: 32,
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            flexWrap: "wrap",
-            gap: 12,
-            marginBottom: 8,
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <h1
-              style={{
-                margin: 0,
-                fontSize: 24,
-                fontWeight: 700,
-                color: "var(--fg)",
-              }}
-            >
-              {channel.name}
-            </h1>
-            <span
-              style={{
-                fontSize: 12,
-                padding: "2px 8px",
-                borderRadius: "var(--radius-sm)",
-                backgroundColor: "var(--accent-subtle)",
-                color: "var(--accent)",
-                border: "1px solid var(--accent-border)",
-                fontFamily: "monospace",
-              }}
-            >
-              {channel.id}
-            </span>
-          </div>
-          <Link
-            href="/"
-            style={{
-              fontSize: 13,
-              color: "var(--muted)",
-              textDecoration: "none",
-            }}
-          >
-            ← {t("nav.home")}
-          </Link>
-        </div>
-
-        {channel.description && (
-          <p
-            style={{
-              margin: "8px 0 0",
-              fontSize: 14,
-              color: "var(--muted)",
-              lineHeight: 1.6,
-            }}
-          >
-            {channel.description}
-          </p>
-        )}
-      </div>
-
-      {/* Section header + filter */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          flexWrap: "wrap",
-          gap: 12,
-          marginBottom: 24,
-        }}
-      >
-        <h2
-          style={{
-            margin: 0,
-            fontSize: 18,
-            fontWeight: 700,
-            color: "var(--fg)",
-          }}
-        >
-          {t("home.title")} ({contents.length})
-        </h2>
-        <FilterBar
-          types={CONTENT_TYPES}
-          currentType={currentType}
-          basePath={`/channels/${channel.id}`}
+    <Page
+      title={channel.name}
+      titleAs="h1"
+      subtitle={channel.id}
+      autoHideBars
+      start={<BackButton fallbackHref="/" label={t("ui.back")} />}
+      end={
+        <Chip tone="accent">
+          {contents.length} {t("common.itemsCount")}
+        </Chip>
+      }
+      headerExtra={
+        <Segmented
+          options={options}
+          value={currentType}
+          onChange={handleTypeChange}
+          label={t("filter.contentType")}
         />
-      </div>
+      }
+    >
+      <Container maxWidth="lg">
+        <Stack gap="lg">
+          {channel.description ? (
+            <Card>
+              <p className="pechka-description">{channel.description}</p>
+            </Card>
+          ) : null}
 
-      {contents.length === 0 ? (
-        <div
-          style={{
-            textAlign: "center",
-            padding: "64px 0",
-            color: "var(--muted)",
-          }}
-        >
-          {t("home.noContents")}
-        </div>
-      ) : (
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
-            gap: 16,
-          }}
-        >
-          {contents.map((content) => (
-            <ContentCard key={content.short_id} content={content} />
-          ))}
-        </div>
-      )}
-    </div>
+          {contents.length === 0 ? (
+            <EmptyState>{t("home.noContents")}</EmptyState>
+          ) : (
+            <Grid minColWidth={260} gap="md">
+              {contents.map((content) => (
+                <ContentCard key={content.short_id} content={content} />
+              ))}
+            </Grid>
+          )}
+        </Stack>
+      </Container>
+    </Page>
   );
 }

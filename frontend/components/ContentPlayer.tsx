@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingState } from "@nuage/ui";
 import dynamic from "next/dynamic";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import type { MongoVariant } from "@/lib/types";
@@ -7,19 +8,8 @@ import type { MongoVariant } from "@/lib/types";
 function LoadingFallback({ textKey }: { textKey: string }) {
   const { t } = useLanguage();
   return (
-    <div
-      style={{
-        width: "100%",
-        aspectRatio: "16/9",
-        backgroundColor: "var(--bg)",
-        borderRadius: "var(--radius-md)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        color: "var(--muted)",
-      }}
-    >
-      {t(textKey)}
+    <div className="pechka-player-frame pechka-player-loading">
+      <LoadingState message={t(textKey)} />
     </div>
   );
 }

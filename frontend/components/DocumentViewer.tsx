@@ -1,5 +1,6 @@
 "use client";
 
+import { Alert, Button, EmptyState, LoadingState } from "@nuage/ui";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
@@ -47,7 +48,7 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
             borderRadius: "var(--radius-sm)",
             backgroundColor: "var(--bg)",
             border: "1px solid var(--line)",
-            fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+            fontFamily: "var(--font-mono)",
             fontSize: "0.9em",
           }}
         >
@@ -103,56 +104,14 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
   }
 
   return (
-    <div
-      style={{
-        margin: "16px 0",
-        borderRadius: "var(--radius-md)",
-        border: "1px solid var(--line)",
-        backgroundColor: "var(--bg)",
-        overflow: "hidden",
-      }}
-    >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          padding: "6px 12px",
-          borderBottom: "1px solid var(--line)",
-          fontSize: 12,
-          color: "var(--muted)",
-        }}
-      >
-        <span style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}>
-          {lang || "text"}
-        </span>
-        <button
-          type="button"
-          onClick={handleCopy}
-          style={{
-            padding: "2px 8px",
-            borderRadius: "var(--radius-sm)",
-            border: "1px solid var(--line)",
-            backgroundColor: "var(--card)",
-            color: "var(--fg)",
-            fontSize: 11,
-            cursor: "pointer",
-          }}
-        >
+    <div className="pechka-code-block">
+      <div className="pechka-code-header">
+        <span>{lang || "text"}</span>
+        <Button size="sm" variant="secondary" onClick={handleCopy}>
           {copied ? t("document.copied") : t("document.copyCode")}
-        </button>
+        </Button>
       </div>
-      <pre
-        style={{
-          margin: 0,
-          padding: "14px 16px",
-          overflowX: "auto",
-          fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
-          fontSize: 13,
-          lineHeight: 1.6,
-          color: "var(--fg)",
-        }}
-      >
+      <pre className="pechka-code-pre">
         <code>{code}</code>
       </pre>
     </div>
@@ -228,7 +187,7 @@ function MarkdownBody({ markdown }: { markdown: string }) {
       continue;
     }
 
-    // Table
+    // Table (Markdown 記事内テーブル描画のためネイティブ要素を明示免除)
     if (
       line.includes("|") &&
       i + 1 < lines.length &&
@@ -251,6 +210,7 @@ function MarkdownBody({ markdown }: { markdown: string }) {
       }
       elements.push(
         <div key={`block-${key++}`} style={{ overflowX: "auto", margin: "16px 0" }}>
+          {/* nuage-ui-ignore-primitive */}
           <table
             style={{
               width: "100%",
@@ -259,9 +219,12 @@ function MarkdownBody({ markdown }: { markdown: string }) {
               border: "1px solid var(--line)",
             }}
           >
+            {/* nuage-ui-ignore-primitive */}
             <thead>
+              {/* nuage-ui-ignore-primitive */}
               <tr style={{ backgroundColor: "var(--bg)" }}>
                 {headers.map((h, hIdx) => (
+                  // nuage-ui-ignore-primitive
                   <th
                     key={hIdx}
                     style={{
@@ -277,17 +240,14 @@ function MarkdownBody({ markdown }: { markdown: string }) {
                 ))}
               </tr>
             </thead>
+            {/* nuage-ui-ignore-primitive */}
             <tbody>
               {rows.map((r, rIdx) => (
+                // nuage-ui-ignore-primitive
                 <tr key={rIdx} style={{ borderBottom: "1px solid var(--line)" }}>
                   {r.map((cell, cIdx) => (
-                    <td
-                      key={cIdx}
-                      style={{
-                        padding: "8px 12px",
-                        color: "var(--fg)",
-                      }}
-                    >
+                    // nuage-ui-ignore-primitive
+                    <td key={cIdx} style={{ padding: "8px 12px", color: "var(--fg)" }}>
                       {renderInlineMarkdown(cell)}
                     </td>
                   ))}
@@ -462,74 +422,26 @@ export default function DocumentViewer({
   }, [viewerKind, resourceUrl, initialMarkdown, t]);
 
   if (!resourceUrl && initialMarkdown == null) {
-    return (
-      <div
-        style={{
-          width: "100%",
-          minHeight: 280,
-          backgroundColor: "var(--card)",
-          border: "1px solid var(--line)",
-          borderRadius: "var(--radius-md)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          color: "var(--muted)",
-          fontSize: 14,
-        }}
-      >
-        {t("document.notFound")}
-      </div>
-    );
+    return <EmptyState>{t("document.notFound")}</EmptyState>;
   }
 
   return (
-    <div
-      style={{
-        width: "100%",
-        backgroundColor: "var(--card)",
-        border: "1px solid var(--line)",
-        borderRadius: "var(--radius-md)",
-        overflow: "hidden",
-      }}
-    >
+    <div className="pechka-doc-frame">
       {/* Body */}
       {viewerKind === "pdf" && resourceUrl ? (
         <iframe
           src={`${resourceUrl}#toolbar=0&navpanes=0`}
           title={title || "PDF Document"}
-          style={{
-            width: "100%",
-            height: "80vh",
-            minHeight: 600,
-            border: "none",
-            display: "block",
-            backgroundColor: "var(--document-paper)",
-          }}
+          className="pechka-doc-pdf"
         />
       ) : loading ? (
-        <div
-          style={{
-            padding: "64px 24px",
-            textAlign: "center",
-            color: "var(--muted)",
-            fontSize: 14,
-          }}
-        >
-          {t("document.loading")}
-        </div>
+        <LoadingState message={t("document.loading")} />
       ) : error ? (
-        <div
-          style={{
-            padding: "48px 24px",
-            textAlign: "center",
-            color: "var(--warn)",
-            fontSize: 14,
-          }}
-        >
-          {error}
+        <div className="pechka-doc-markdown">
+          <Alert tone="warn">{error}</Alert>
         </div>
       ) : (
-        <div style={{ padding: "24px 28px" }}>
+        <div className="pechka-doc-markdown nui-selectable">
           <MarkdownBody markdown={markdownText ?? ""} />
         </div>
       )}
