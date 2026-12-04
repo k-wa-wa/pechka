@@ -242,7 +242,10 @@ function CockpitShellInner({ children, initialChannels }: CockpitShellProps) {
       icon: <Home size={20} aria-hidden="true" />,
       active: mobileTab === null && pathname === "/",
       onSelect: () => {
-        setMobileTab(null);
+        if (pathname === "/") {
+          setMobileTab(null);
+          return;
+        }
         router.push("/");
       },
     },
@@ -259,7 +262,10 @@ function CockpitShellInner({ children, initialChannels }: CockpitShellProps) {
       icon: <SlidersHorizontal size={20} aria-hidden="true" />,
       active: mobileTab === null && pathname === "/admin",
       onSelect: () => {
-        setMobileTab(null);
+        if (pathname === "/admin") {
+          setMobileTab(null);
+          return;
+        }
         router.push("/admin");
       },
     },
@@ -280,7 +286,7 @@ function CockpitShellInner({ children, initialChannels }: CockpitShellProps) {
         <div className="pechka-cockpit-mobile-overlay">
           <Page title={t("nav.search")} autoHideBars>
             <Container maxWidth="md">
-              <SearchPanel onSelectResult={() => setMobileTab(null)} />
+              <SearchPanel />
             </Container>
           </Page>
         </div>

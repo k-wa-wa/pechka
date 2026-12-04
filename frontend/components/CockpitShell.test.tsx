@@ -369,4 +369,132 @@ describe("CockpitShell", () => {
     expect(settingsToolbar?.getAttribute("data-hidden")).toBe("false");
     expect(tabbar?.getAttribute("data-hidden")).toBe("false");
   });
+
+  it("keeps mobile overlay open on cross-route TabBar navigation until pathname updates", () => {
+    const { container, rerender } = render(
+      <LanguageProvider>
+        <CockpitShell initialChannels={CHANNELS}>
+          <div>Home Page</div>
+        </CockpitShell>
+      </LanguageProvider>,
+    );
+
+    const tabNav = screen.getByRole("navigation", { name: "Tabs" });
+
+    // / 上で設定オーバーレイを開き、Admin タブを押す
+    fireEvent.click(within(tabNav).getByRole("button", { name: "Settings" }));
+    expect(container.querySelector(".pechka-cockpit-mobile-overlay")).not.toBeNull();
+
+    fireEvent.click(within(tabNav).getByRole("button", { name: "Admin" }));
+    expect(navMocks.push).toHaveBeenCalledWith("/admin");
+    // pathname 更新前はオーバーレイが残っている
+    expect(container.querySelector(".pechka-cockpit-mobile-overlay")).not.toBeNull();
+
+    // pathname が /admin に更新された時点でオーバーレイが閉じる
+    navMocks.pathname = "/admin";
+    rerender(
+      <LanguageProvider>
+        <CockpitShell initialChannels={CHANNELS}>
+          <div>Admin Page</div>
+        </CockpitShell>
+      </LanguageProvider>,
+    );
+    expect(container.querySelector(".pechka-cockpit-mobile-overlay")).toBeNull();
+
+    // /admin 上で検索オーバーレイを開き、Home タブを押す
+    fireEvent.click(within(tabNav).getByRole("button", { name: "Search" }));
+    expect(container.querySelector(".pechka-cockpit-mobile-overlay")).not.toBeNull();
+
+    fireEvent.click(within(tabNav).getByRole("button", { name: "Home" }));
+    expect(navMocks.push).toHaveBeenCalledWith("/");
+    expect(container.querySelector(".pechka-cockpit-mobile-overlay")).not.toBeNull();
+
+    navMocks.pathname = "/";
+    rerender(
+      <LanguageProvider>
+        <CockpitShell initialChannels={CHANNELS}>
+          <div>Home Page</div>
+        </CockpitShell>
+      </LanguageProvider>,
+    );
+    expect(container.querySelector(".pechka-cockpit-mobile-overlay")).toBeNull();
+  });
+
+  it("closes mobile overlay immediately when tapping the current route TabBar tab", () => {
+    const { container } = render(
+      <LanguageProvider>
+        <CockpitShell initialChannels={CHANNELS}>
+          <div>Home Page</div>
+        </CockpitShell>
+      </LanguageProvider>,
+    );
+
+    const tabNav = screen.getByRole("navigation", { name: "Tabs" });
+
+    // / 上で検索オーバーレイを開き、同一ルート（Home）タブを押す
+    fireEvent.click(within(tabNav).getByRole("button", { name: "Search" }));
+    expect(container.querySelector(".pechka-cockpit-mobile-overlay")).not.toBeNull();
+
+    fireEvent.click(within(tabNav).getByRole("button", { name: "Home" }));
+    expect(navMocks.push).not.toHaveBeenCalled();
+    expect(container.querySelector(".pechka-cockpit-mobile-overlay")).toBeNull();
+  });
+
+  it("keeps mobile search overlay open on search result click until pathname updates", async () => {
+    vi.useFakeTimers();
+    const originalFetch = global.fetch;
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => [
+        {
+          short_id: "vid001",
+          title: "Summer Beach",
+          description: "",
+          content_type: "video",
+          channel_id: "bluray",
+          channel_name: "Blu-ray",
+          tags: [],
+          status: "ready",
+        },
+      ],
+    }) as typeof fetch;
+
+    try {
+      const { container, rerender } = render(
+        <LanguageProvider>
+          <CockpitShell initialChannels={CHANNELS}>
+            <div>Home Page</div>
+          </CockpitShell>
+        </LanguageProvider>,
+      );
+
+      const tabNav = screen.getByRole("navigation", { name: "Tabs" });
+      fireEvent.click(within(tabNav).getByRole("button", { name: "Search" }));
+
+      const searchInput = screen.getByPlaceholderText("Search contents...");
+      fireEvent.change(searchInput, { target: { value: "Summer" } });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(300);
+        await Promise.resolve();
+      });
+
+      const resultLink = screen.getByRole("link", { name: /Summer Beach/ });
+      fireEvent.click(resultLink);
+      // pathname 更新前はモバイル検索オーバーレイが閉じていない
+      expect(container.querySelector(".pechka-cockpit-mobile-overlay")).not.toBeNull();
+
+      navMocks.pathname = "/contents/vid001";
+      rerender(
+        <LanguageProvider>
+          <CockpitShell initialChannels={CHANNELS}>
+            <div>Content Detail</div>
+          </CockpitShell>
+        </LanguageProvider>,
+      );
+      expect(container.querySelector(".pechka-cockpit-mobile-overlay")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+      global.fetch = originalFetch;
+    }
+  });
 });
