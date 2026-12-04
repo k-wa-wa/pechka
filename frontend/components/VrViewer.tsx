@@ -1,6 +1,8 @@
 "use client";
 
+import { EmptyState } from "@nuage/ui";
 import { useEffect, useRef } from "react";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 import type { MongoVariant } from "@/lib/types";
 
 interface Props {
@@ -8,6 +10,7 @@ interface Props {
 }
 
 export default function VrViewer({ variants }: Props) {
+  const { t } = useLanguage();
   const containerRef = useRef<HTMLDivElement>(null);
   const initializedRef = useRef(false);
 
@@ -75,32 +78,8 @@ export default function VrViewer({ variants }: Props) {
   }, [masterVariant]);
 
   if (!masterVariant) {
-    return (
-      <div
-        style={{
-          width: "100%",
-          height: "100vh",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: "var(--bg)",
-          color: "var(--muted)",
-        }}
-      >
-        VRコンテンツが見つかりません
-      </div>
-    );
+    return <EmptyState>{t("vr.notFound")}</EmptyState>;
   }
 
-  return (
-    <div
-      ref={containerRef}
-      style={{
-        width: "100%",
-        height: "calc(100vh - 60px)",
-        backgroundColor: "var(--bg)",
-        position: "relative",
-      }}
-    />
-  );
+  return <div ref={containerRef} className="pechka-vr-stage" />;
 }

@@ -1,7 +1,8 @@
 "use client";
 
+import type { NuageUILabels } from "@nuage/ui";
 import type React from "react";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 export type Language = "ja" | "en";
 
@@ -16,6 +17,22 @@ export const dictionaries: Record<Language, Translations> = {
     "header.searchHint": "検索 (⌘K)",
     "header.settings": "設定",
 
+    // @nuage/ui 共通ラベル
+    "ui.back": "戻る",
+    "ui.close": "閉じる",
+    "ui.loading": "読み込み中",
+    "ui.search": "検索",
+    "ui.clear": "消す",
+    "ui.tabs": "タブ",
+    "ui.resizeAside": "ペインの幅を調整",
+    "ui.prevPage": "前へ",
+    "ui.nextPage": "次へ",
+    "ui.page": "ページ",
+
+    // 404
+    "notFound.message": "お探しのページは見つかりませんでした",
+    "notFound.backHome": "ホームに戻る",
+
     // Settings Modal
     "settings.title": "設定",
     "settings.language": "言語",
@@ -28,7 +45,9 @@ export const dictionaries: Record<Language, Translations> = {
     "home.noContents": "コンテンツがありません",
     "filter.all": "すべて",
     "filter.allChannels": "すべてのチャンネル",
+    "filter.contentType": "コンテンツ種別で絞り込み",
     "channel.label": "チャンネル",
+    "channel.empty": "チャンネルがありません",
 
     // Search Modal
     "search.placeholder": "コンテンツを検索...",
@@ -44,6 +63,7 @@ export const dictionaries: Record<Language, Translations> = {
     "player.loadingVr": "VRビューアを読み込み中...",
     "player.notFound": "動画が見つかりません",
     "player.quality": "画質:",
+    "vr.notFound": "VRコンテンツが見つかりません",
 
     // Document Viewer
     "document.loading": "ドキュメントを読み込み中...",
@@ -118,6 +138,22 @@ export const dictionaries: Record<Language, Translations> = {
     "header.searchHint": "Search (⌘K)",
     "header.settings": "Settings",
 
+    // @nuage/ui shared labels
+    "ui.back": "Back",
+    "ui.close": "Close",
+    "ui.loading": "Loading",
+    "ui.search": "Search",
+    "ui.clear": "Clear",
+    "ui.tabs": "Tabs",
+    "ui.resizeAside": "Resize sidebar",
+    "ui.prevPage": "Previous",
+    "ui.nextPage": "Next",
+    "ui.page": "Page",
+
+    // 404
+    "notFound.message": "The page you are looking for could not be found.",
+    "notFound.backHome": "Back to Home",
+
     // Settings Modal
     "settings.title": "Settings",
     "settings.language": "Language",
@@ -130,7 +166,9 @@ export const dictionaries: Record<Language, Translations> = {
     "home.noContents": "No contents found",
     "filter.all": "All",
     "filter.allChannels": "All Channels",
+    "filter.contentType": "Filter by content type",
     "channel.label": "Channel",
+    "channel.empty": "No channels",
 
     // Search Modal
     "search.placeholder": "Search contents...",
@@ -146,6 +184,7 @@ export const dictionaries: Record<Language, Translations> = {
     "player.loadingVr": "Loading VR viewer...",
     "player.notFound": "Video not found",
     "player.quality": "Quality:",
+    "vr.notFound": "VR content not found",
 
     // Document Viewer
     "document.loading": "Loading document...",
@@ -213,16 +252,36 @@ export const dictionaries: Record<Language, Translations> = {
   },
 };
 
+export function createNuageUILabels(t: (key: string) => string): NuageUILabels {
+  return {
+    back: t("ui.back"),
+    close: t("ui.close"),
+    loading: t("ui.loading"),
+    search: t("ui.search"),
+    clear: t("ui.clear"),
+    tabs: t("ui.tabs"),
+    resizeAside: t("ui.resizeAside"),
+    badgeCount: (count: number) => `${count} ${t("admin.itemsCount")}`,
+    prevPage: t("ui.prevPage"),
+    nextPage: t("ui.nextPage"),
+    page: t("ui.page"),
+  };
+}
+
 interface LanguageContextType {
   language: Language;
   setLanguage: (lang: Language) => void;
   t: (key: string) => string;
+  uiLabels: NuageUILabels;
 }
+
+const defaultT = (key: string) => dictionaries.en[key] ?? key;
 
 const LanguageContext = createContext<LanguageContextType>({
   language: "en",
   setLanguage: () => {},
-  t: (key: string) => key,
+  t: defaultT,
+  uiLabels: createNuageUILabels(defaultT),
 });
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
@@ -237,20 +296,25 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const setLanguage = (lang: Language) => {
+  const setLanguage = useCallback((lang: Language) => {
     setLanguageState(lang);
     localStorage.setItem("pechka_lang", lang);
-  };
+  }, []);
 
-  const t = (key: string): string => {
-    return dictionaries[language]?.[key] ?? dictionaries.en?.[key] ?? key;
-  };
+  const t = useMemo(() => {
+    return (key: string): string => {
+      return dictionaries[language]?.[key] ?? dictionaries.en?.[key] ?? key;
+    };
+  }, [language]);
 
-  return (
-    <LanguageContext.Provider value={{ language, setLanguage, t }}>
-      {children}
-    </LanguageContext.Provider>
+  const uiLabels = useMemo(() => createNuageUILabels(t), [t]);
+
+  const value = useMemo(
+    () => ({ language, setLanguage, t, uiLabels }),
+    [language, setLanguage, t, uiLabels],
   );
+
+  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }
 
 export function useLanguage() {

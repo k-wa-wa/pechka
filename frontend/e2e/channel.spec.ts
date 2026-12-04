@@ -41,7 +41,7 @@ test.describe("Channel E2E Functional Tests", () => {
     await page.goto("/contents/vid001");
     await page.waitForSelector("h1", { timeout: 10_000 });
 
-    const channelBadge = page.locator('a[href="/channels/bluray"]').first();
+    const channelBadge = page.locator('main a.pechka-channel-badge[href="/channels/bluray"]');
     await expect(channelBadge).toBeVisible();
     await expect(channelBadge).toContainText("Blu-ray");
 
@@ -57,7 +57,7 @@ test.describe("Channel E2E Functional Tests", () => {
     await page.waitForSelector("h1", { timeout: 10_000 });
 
     // Open edit modal for the first row
-    const editButtons = page.locator('button:has-text("編集"), button:has-text("Edit")');
+    const editButtons = page.getByRole("button", { name: /^(編集|Edit)$/ });
     await editButtons.first().click();
 
     const dialog = page.getByRole("dialog");

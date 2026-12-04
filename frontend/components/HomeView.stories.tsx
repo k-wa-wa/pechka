@@ -15,7 +15,6 @@ type Story = StoryObj<typeof HomeView>;
 
 export const Default: Story = {
   args: {
-    carouselReady: READY.slice(0, 6),
     gridItems: READY,
     currentType: "",
   },
@@ -23,7 +22,6 @@ export const Default: Story = {
 
 export const FilteredByVideo: Story = {
   args: {
-    carouselReady: READY.slice(0, 6),
     gridItems: READY.filter((c) => c.content_type === "video"),
     currentType: "video",
   },
@@ -31,7 +29,6 @@ export const FilteredByVideo: Story = {
 
 export const Empty: Story = {
   args: {
-    carouselReady: [],
     gridItems: [],
     currentType: "",
   },

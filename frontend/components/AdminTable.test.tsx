@@ -1,9 +1,19 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { ToastProvider } from "@nuage/ui";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as api from "@/lib/api";
 import { LanguageProvider } from "@/lib/i18n/LanguageContext";
 import { ADMIN_CONTENTS, CHANNELS } from "@/mocks/fixtures";
 import AdminTable from "./AdminTable";
+
+function renderWithProviders(ui: ReactNode) {
+  return render(
+    <LanguageProvider>
+      <ToastProvider>{ui}</ToastProvider>
+    </LanguageProvider>,
+  );
+}
 
 describe("AdminTable", () => {
   afterEach(() => {
@@ -12,11 +22,7 @@ describe("AdminTable", () => {
   });
 
   it("renders admin table headers and contents", () => {
-    render(
-      <LanguageProvider>
-        <AdminTable initialContents={ADMIN_CONTENTS} channels={CHANNELS} />
-      </LanguageProvider>,
-    );
+    renderWithProviders(<AdminTable initialContents={ADMIN_CONTENTS} channels={CHANNELS} />);
 
     expect(screen.getByText(ADMIN_CONTENTS[0].title)).toBeDefined();
     expect(screen.queryByLabelText("Sort by")).toBeNull();
@@ -24,15 +30,13 @@ describe("AdminTable", () => {
 
   it("renders sort select when onSortChange is provided and invokes callback", () => {
     const onSortChange = vi.fn();
-    render(
-      <LanguageProvider>
-        <AdminTable
-          initialContents={ADMIN_CONTENTS}
-          channels={CHANNELS}
-          sort="updated_desc"
-          onSortChange={onSortChange}
-        />
-      </LanguageProvider>,
+    renderWithProviders(
+      <AdminTable
+        initialContents={ADMIN_CONTENTS}
+        channels={CHANNELS}
+        sort="updated_desc"
+        onSortChange={onSortChange}
+      />,
     );
 
     const select = screen.getByLabelText("Sort by") as HTMLSelectElement;
@@ -44,16 +48,14 @@ describe("AdminTable", () => {
   });
 
   it("disables sort select when sortDisabled is true", () => {
-    render(
-      <LanguageProvider>
-        <AdminTable
-          initialContents={ADMIN_CONTENTS}
-          channels={CHANNELS}
-          sort="updated_desc"
-          onSortChange={vi.fn()}
-          sortDisabled={true}
-        />
-      </LanguageProvider>,
+    renderWithProviders(
+      <AdminTable
+        initialContents={ADMIN_CONTENTS}
+        channels={CHANNELS}
+        sort="updated_desc"
+        onSortChange={vi.fn()}
+        sortDisabled={true}
+      />,
     );
 
     const select = screen.getByLabelText("Sort by") as HTMLSelectElement;
@@ -83,10 +85,8 @@ describe("AdminTable", () => {
       has_prev: false,
     });
 
-    render(
-      <LanguageProvider>
-        <AdminTable initialContents={[pendingItem, readyItem]} channels={CHANNELS} />
-      </LanguageProvider>,
+    renderWithProviders(
+      <AdminTable initialContents={[pendingItem, readyItem]} channels={CHANNELS} />,
     );
 
     await vi.advanceTimersByTimeAsync(5000);
@@ -147,10 +147,8 @@ describe("AdminTable", () => {
     });
 
     try {
-      render(
-        <LanguageProvider>
-          <AdminTable initialContents={[pendingItem, readyItem]} channels={CHANNELS} />
-        </LanguageProvider>,
+      renderWithProviders(
+        <AdminTable initialContents={[pendingItem, readyItem]} channels={CHANNELS} />,
       );
 
       // Edit r1 (second row)
@@ -205,7 +203,6 @@ describe("AdminTable", () => {
       updated_at: "2025-01-01T00:00:00Z",
     };
 
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     vi.spyOn(api, "archiveContent").mockResolvedValue({
       ...readyItem,
       archived_at: "2025-01-01T00:01:00Z",
@@ -246,15 +243,15 @@ describe("AdminTable", () => {
         has_prev: false,
       });
 
-    render(
-      <LanguageProvider>
-        <AdminTable initialContents={[pendingItem, readyItem]} channels={CHANNELS} />
-      </LanguageProvider>,
+    renderWithProviders(
+      <AdminTable initialContents={[pendingItem, readyItem]} channels={CHANNELS} />,
     );
 
     const archiveButtons = screen.getAllByRole("button", { name: "Archive" });
+    fireEvent.click(archiveButtons[1]);
+    const confirmDialog = screen.getByRole("dialog", { name: "Archive" });
     await act(async () => {
-      fireEvent.click(archiveButtons[1]);
+      fireEvent.click(within(confirmDialog).getByRole("button", { name: "Archive" }));
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -289,7 +286,6 @@ describe("AdminTable", () => {
       archived_at: null,
     };
 
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     vi.spyOn(api, "archiveContent").mockResolvedValue({
       ...readyItem,
       tags: [],
@@ -297,14 +293,12 @@ describe("AdminTable", () => {
       updated_at: "2025-01-01T00:01:00Z",
     });
 
-    render(
-      <LanguageProvider>
-        <AdminTable initialContents={[readyItem]} channels={CHANNELS} />
-      </LanguageProvider>,
-    );
+    renderWithProviders(<AdminTable initialContents={[readyItem]} channels={CHANNELS} />);
 
+    fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+    const confirmDialog = screen.getByRole("dialog", { name: "Archive" });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+      fireEvent.click(within(confirmDialog).getByRole("button", { name: "Archive" }));
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -312,6 +306,30 @@ describe("AdminTable", () => {
     expect(screen.getByText("Empty Tags Content")).toBeDefined();
     expect(screen.getByText("Archived")).toBeDefined();
     expect(screen.getByRole("button", { name: "Unarchive" })).toBeDefined();
+  });
+
+  it("shows toast error when archive request fails without using window.alert", async () => {
+    const readyItem = {
+      ...ADMIN_CONTENTS[1],
+      id: "r-fail",
+      status: "ready" as const,
+      title: "Fail Archive",
+      archived_at: null,
+    };
+
+    vi.spyOn(api, "archiveContent").mockRejectedValue(new Error("Archive failed"));
+
+    renderWithProviders(<AdminTable initialContents={[readyItem]} channels={CHANNELS} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+    const confirmDialog = screen.getByRole("dialog", { name: "Archive" });
+    await act(async () => {
+      fireEvent.click(within(confirmDialog).getByRole("button", { name: "Archive" }));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(screen.getByText("Archive failed")).toBeDefined();
   });
 
   it("retries polling after a transient failure and updates the row on the next successful poll", async () => {
@@ -344,11 +362,7 @@ describe("AdminTable", () => {
         has_prev: false,
       });
 
-    render(
-      <LanguageProvider>
-        <AdminTable initialContents={[pendingItem]} channels={CHANNELS} />
-      </LanguageProvider>,
-    );
+    renderWithProviders(<AdminTable initialContents={[pendingItem]} channels={CHANNELS} />);
 
     // 1回目: 通信失敗してもポーリングは停止しない
     await act(async () => {
@@ -378,7 +392,6 @@ describe("AdminTable", () => {
       archived_at: null,
     };
 
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     vi.spyOn(api, "archiveContent").mockResolvedValue({
       ...nullTagsItem,
       tags: null as unknown as string[],
@@ -386,14 +399,12 @@ describe("AdminTable", () => {
       updated_at: "2025-01-01T00:01:00Z",
     });
 
-    render(
-      <LanguageProvider>
-        <AdminTable initialContents={[nullTagsItem]} channels={CHANNELS} />
-      </LanguageProvider>,
-    );
+    renderWithProviders(<AdminTable initialContents={[nullTagsItem]} channels={CHANNELS} />);
 
+    fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+    const confirmDialog = screen.getByRole("dialog", { name: "Archive" });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+      fireEvent.click(within(confirmDialog).getByRole("button", { name: "Archive" }));
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -405,5 +416,58 @@ describe("AdminTable", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     expect(screen.getByRole("dialog", { name: "Edit Content" })).toBeDefined();
     expect(screen.getByDisplayValue("Null Tags Content")).toBeDefined();
+  });
+
+  it("renders icon action buttons with accessible labels and opens EditModal when row is clicked or activated via keyboard", () => {
+    const item = { ...ADMIN_CONTENTS[0], id: "row-1", title: "Row Tap Target" };
+    renderWithProviders(<AdminTable initialContents={[item]} channels={CHANNELS} />);
+
+    const editBtn = screen.getByRole("button", { name: "Edit" });
+    const subtitlesBtn = screen.getByRole("button", { name: "Subtitles" });
+    const archiveBtn = screen.getByRole("button", { name: "Archive" });
+    expect(editBtn.getAttribute("title")).toBe("Edit");
+    expect(subtitlesBtn.getAttribute("title")).toBe("Subtitles");
+    expect(archiveBtn.getAttribute("title")).toBe("Archive");
+    expect(editBtn.textContent).toBe("");
+
+    // 行セルのタップ/クリックで編集モーダルが開く
+    fireEvent.click(screen.getByText("Row Tap Target"));
+    expect(screen.getByRole("dialog", { name: "Edit Content" })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog", { name: "Edit Content" })).toBeNull();
+
+    // 行へのキーボード Enter / Space でも編集モーダルが開く
+    const dataRow = screen.getByText("Row Tap Target").closest("tr") as HTMLTableRowElement;
+    fireEvent.keyDown(dataRow, { key: "Enter" });
+    expect(screen.getByRole("dialog", { name: "Edit Content" })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    fireEvent.keyDown(dataRow, { key: " " });
+    expect(screen.getByRole("dialog", { name: "Edit Content" })).toBeDefined();
+  });
+
+  it("does not open EditModal when subtitle or archive icon button is clicked or activated with keyboard", () => {
+    const item = { ...ADMIN_CONTENTS[0], id: "row-stop", title: "Stop Propagation Target" };
+    renderWithProviders(<AdminTable initialContents={[item]} channels={CHANNELS} />);
+
+    // 字幕アイコンボタン押下で SubtitleEditorModal のみが開き、EditModal は開かない
+    const subtitlesBtn = screen.getByRole("button", { name: "Subtitles" });
+    fireEvent.click(subtitlesBtn);
+    expect(screen.getByRole("dialog", { name: /Subtitle|字幕/i })).toBeDefined();
+    expect(screen.queryByRole("dialog", { name: "Edit Content" })).toBeNull();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: /Subtitle|字幕/i })).toBeNull();
+
+    // アーカイブアイコンボタン押下で確認モーダルのみが開き、EditModal は開かない
+    const archiveBtn = screen.getByRole("button", { name: "Archive" });
+    fireEvent.click(archiveBtn);
+    expect(screen.getByRole("dialog", { name: "Archive" })).toBeDefined();
+    expect(screen.queryByRole("dialog", { name: "Edit Content" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    // アイコンボタン上の Enter / Space キーでも親行の EditModal が開かない
+    fireEvent.keyDown(subtitlesBtn, { key: "Enter" });
+    fireEvent.keyDown(archiveBtn, { key: " " });
+    expect(screen.queryByRole("dialog", { name: "Edit Content" })).toBeNull();
   });
 });

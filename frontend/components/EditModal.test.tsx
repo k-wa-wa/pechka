@@ -17,7 +17,7 @@ describe("EditModal", () => {
     expect(screen.getByDisplayValue(ADMIN_CONTENTS[0].title)).toBeDefined();
   });
 
-  it("moves focus into dialog, traps Tab navigation, and restores focus on close", () => {
+  it("moves focus into dialog without highlighting close button, traps Tab navigation, and restores focus on close", () => {
     const onClose = vi.fn();
     render(
       <LanguageProvider>
@@ -31,7 +31,9 @@ describe("EditModal", () => {
     const closeBtn = screen.getByRole("button", { name: "Close" });
     const saveBtn = screen.getByRole("button", { name: "Save" });
 
-    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).toBe(dialog);
+
+    fireEvent.keyDown(document, { key: "Tab" });
     expect(document.activeElement).toBe(closeBtn);
 
     fireEvent.keyDown(document, { key: "Tab", shiftKey: true });

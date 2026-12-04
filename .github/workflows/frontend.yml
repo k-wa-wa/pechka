@@ -106,6 +106,9 @@ jobs:
       - name: Check Unit Test coverage
         run: npm run check:tests
 
+      - name: Check Nuage UI primitive usage
+        run: npm run check:nuage-ui
+
       - name: Unit Tests
         run: npm run test
 

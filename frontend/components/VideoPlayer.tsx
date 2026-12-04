@@ -1,5 +1,6 @@
 "use client";
 
+import { Alert, EmptyState, Segmented, type SegmentOption, Stack } from "@nuage/ui";
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import type { MongoVariant } from "@/lib/types";
@@ -44,11 +45,7 @@ export default function VideoPlayer({ variants, shortId, hasSubtitles }: Props) 
   const QUALITY_ORDER = ["1080p", "720p", "480p", "audio", "original"];
   const qualityVariants = variants
     .filter((v) => QUALITY_ORDER.includes(v.variant_type))
-    .sort((a, b) => {
-      const aIndex = QUALITY_ORDER.indexOf(a.variant_type);
-      const bIndex = QUALITY_ORDER.indexOf(b.variant_type);
-      return aIndex - bIndex;
-    });
+    .sort((a, b) => QUALITY_ORDER.indexOf(a.variant_type) - QUALITY_ORDER.indexOf(b.variant_type));
   const masterVariant = variants.find((v) => v.variant_type === "master");
 
   // Get currently selected variant object
@@ -144,41 +141,21 @@ export default function VideoPlayer({ variants, shortId, hasSubtitles }: Props) 
   }, [currentVariant]);
 
   if (!masterVariant && variants.length === 0) {
-    return (
-      <div
-        style={{
-          aspectRatio: "16/9",
-          backgroundColor: "var(--bg)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          color: "var(--muted)",
-          borderRadius: "var(--radius-md)",
-        }}
-      >
-        {t("player.notFound")}
-      </div>
-    );
+    return <EmptyState>{t("player.notFound")}</EmptyState>;
   }
 
+  const qualityOptions: SegmentOption<string>[] = [
+    ...(masterVariant ? [{ value: "master", label: "Auto" }] : []),
+    ...qualityVariants.map((v) => ({
+      value: v.variant_type,
+      label: QUALITY_LABELS[v.variant_type] ?? v.variant_type,
+    })),
+  ];
+
   return (
-    <div style={{ position: "relative", width: "100%" }}>
-      <div
-        style={{
-          position: "relative",
-          width: "100%",
-          aspectRatio: "16/9",
-          backgroundColor: "var(--video-letterbox)",
-          borderRadius: "var(--radius-md)",
-          overflow: "hidden",
-        }}
-      >
-        <video
-          ref={videoRef}
-          controls
-          playsInline
-          style={{ width: "100%", height: "100%", display: "block" }}
-        >
+    <Stack gap="sm">
+      <div className="pechka-player-frame">
+        <video ref={videoRef} controls playsInline className="pechka-video-element">
           {hasSubtitles && (
             <track
               key={trackReloadKey}
@@ -192,79 +169,23 @@ export default function VideoPlayer({ variants, shortId, hasSubtitles }: Props) 
           )}
         </video>
         {error && (
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: "var(--overlay-scrim)",
-              color: "var(--warn)",
-              fontSize: 14,
-              textAlign: "center",
-              padding: 16,
-            }}
-          >
-            {error}
+          <div className="pechka-player-error">
+            <Alert tone="warn">{error}</Alert>
           </div>
         )}
       </div>
 
-      {/* Quality selector */}
-      {(masterVariant || qualityVariants.length > 0) && (
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            marginTop: 8,
-          }}
-        >
-          <span style={{ fontSize: 13, color: "var(--muted)" }}>{t("player.quality")}</span>
-          <div style={{ display: "flex", gap: 4 }}>
-            {masterVariant && (
-              <button
-                onClick={() => handleVariantChange("master")}
-                style={{
-                  padding: "4px 10px",
-                  borderRadius: "var(--radius-sm)",
-                  border: "1px solid",
-                  borderColor: selectedVariant === "master" ? "var(--accent)" : "var(--line)",
-                  backgroundColor:
-                    selectedVariant === "master" ? "var(--accent-emphasis)" : "transparent",
-                  color: selectedVariant === "master" ? "var(--accent)" : "var(--muted)",
-                  cursor: "pointer",
-                  fontSize: 12,
-                  transition: "all 0.15s",
-                }}
-              >
-                Auto
-              </button>
-            )}
-            {qualityVariants.map((v) => (
-              <button
-                key={v.variant_type}
-                onClick={() => handleVariantChange(v.variant_type)}
-                style={{
-                  padding: "4px 10px",
-                  borderRadius: "var(--radius-sm)",
-                  border: "1px solid",
-                  borderColor: selectedVariant === v.variant_type ? "var(--accent)" : "var(--line)",
-                  backgroundColor:
-                    selectedVariant === v.variant_type ? "var(--accent-emphasis)" : "transparent",
-                  color: selectedVariant === v.variant_type ? "var(--accent)" : "var(--muted)",
-                  cursor: "pointer",
-                  fontSize: 12,
-                  transition: "all 0.15s",
-                }}
-              >
-                {QUALITY_LABELS[v.variant_type] ?? v.variant_type}
-              </button>
-            ))}
-          </div>
-        </div>
+      {qualityOptions.length > 0 && (
+        <Stack direction="row" align="center" gap="sm" wrap>
+          <span className="pechka-mono-meta">{t("player.quality")}</span>
+          <Segmented
+            options={qualityOptions}
+            value={selectedVariant}
+            onChange={handleVariantChange}
+            label={t("player.quality")}
+          />
+        </Stack>
       )}
-    </div>
+    </Stack>
   );
 }
