@@ -10,14 +10,14 @@ interface VariantInfo {
   hls_key: string;
 }
 
-test.describe("Preview Media Delivery (HLS & Thumbnails)", () => {
-  test("Scenario 4: HLS master/variant/segment delivery, thumbnail, and player render", async ({
+test.describe("Preview メディア配信（HLS・サムネイル）", () => {
+  test("シナリオ 4: HLS master/variant/segment 配信・サムネイル・プレイヤー描画", async ({
     page,
     request,
     previewBaseUrl,
   }) => {
     const targetContent =
-      await test.step("Discover a ready video or vr360 content with published variants", async (): Promise<PublicContentItem | null> => {
+      await test.step("公開済みバリアントを持つ ready の動画または vr360 コンテンツを探索する", async (): Promise<PublicContentItem | null> => {
         const candidates: string[] = [];
 
         const publicRes = await request.get(`${previewBaseUrl}/api/v1/contents?limit=100`);
@@ -72,18 +72,19 @@ test.describe("Preview Media Delivery (HLS & Thumbnails)", () => {
       });
 
     if (!targetContent) {
+      const skipMessage =
+        "Preview 環境に公開済みバリアントを持つ ready の動画または vr360 コンテンツが存在しないためスキップする。";
       test.info().annotations.push({
         type: "skip-reason",
-        description:
-          "No synced ready video/vr360 content with variants found in Preview environment.",
+        description: skipMessage,
       });
-      test.skip(true, "No ready video/vr360 content with variants available in Preview");
+      test.skip(true, skipMessage);
       return;
     }
 
     const selected = targetContent;
 
-    await test.step(`Verify HLS master, variant playlist, range segment, and 404 for ${selected.short_id}`, async () => {
+    await test.step(`対象 ${selected.short_id} の HLS master・バリアント・セグメント Range 取得・404 を確認する`, async () => {
       const masterPath = `/resources/hls/${selected.short_id}/master.m3u8`;
       const masterRes = await request.get(`${previewBaseUrl}${masterPath}`);
       expect(masterRes.status()).toBe(200);
@@ -115,7 +116,7 @@ test.describe("Preview Media Delivery (HLS & Thumbnails)", () => {
     });
 
     if (selected.thumbnail_key) {
-      await test.step("Verify thumbnail delivery and image Content-Type", async () => {
+      await test.step("サムネイル配信と画像 Content-Type を確認する", async () => {
         const thumbPath = normalizeThumbnailPath(selected.thumbnail_key!);
         const thumbRes = await request.get(`${previewBaseUrl}${thumbPath}`);
         expect(thumbRes.status()).toBe(200);
@@ -124,7 +125,7 @@ test.describe("Preview Media Delivery (HLS & Thumbnails)", () => {
       });
     }
 
-    await test.step(`Open /contents/${selected.short_id} and verify video element renders without HLS error`, async () => {
+    await test.step(`/contents/${selected.short_id} を開き HLS エラーなしで video 要素が描画されることを確認する`, async () => {
       await page.goto(`${previewBaseUrl}/contents/${selected.short_id}`);
       await expect(page.locator("h1")).toHaveText(selected.title);
 

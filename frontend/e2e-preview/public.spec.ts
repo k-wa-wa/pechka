@@ -1,13 +1,13 @@
 import { expect, type PublicContentItem, test } from "./fixtures";
 
-test.describe("Preview Public Pages, Settings & API Boundary", () => {
-  test("Scenario 1: public home, channel navigation, filter, detail, and 404 routes", async ({
+test.describe("Preview 公開ページ・設定・API 境界異常系", () => {
+  test("シナリオ 1: 公開トップ・チャンネル遷移・フィルタ・詳細・404 ルート", async ({
     page,
     request,
     previewBaseUrl,
     runtimeMonitor,
   }) => {
-    await test.step("Open / and verify header, heading, and filter bar", async () => {
+    await test.step("/ を開きヘッダー・見出し・フィルタバーを確認する", async () => {
       await page.goto(`${previewBaseUrl}/`);
       await expect(page.locator("header a", { hasText: "pechka" })).toBeVisible();
       await expect(page.locator("h1")).toContainText(/Contents|コンテンツ一覧/);
@@ -16,7 +16,7 @@ test.describe("Preview Public Pages, Settings & API Boundary", () => {
       await expect(page.locator("button.filter-chip", { hasText: "Document" })).toBeVisible();
     });
 
-    await test.step("Verify card navigation, channel page, and type filter when ready contents exist", async () => {
+    await test.step("公開済みコンテンツが存在する場合にカード遷移・チャンネルページ・種別フィルタを確認する", async () => {
       const listRes = await request.get(`${previewBaseUrl}/api/v1/contents?limit=20`);
       expect(listRes.status()).toBe(200);
       const items = (await listRes.json()) as PublicContentItem[];
@@ -26,7 +26,7 @@ test.describe("Preview Public Pages, Settings & API Boundary", () => {
         test.info().annotations.push({
           type: "note",
           description:
-            "Public contents list returned 0 ready items (MongoDB may be empty or still syncing); existing card checks skipped and covered by Scenario 3.",
+            "公開一覧に ready コンテンツが 0 件のため（MongoDB が空または同期中）、既存カード検証をスキップしシナリオ 3 で補完する。",
         });
         return;
       }
@@ -61,7 +61,7 @@ test.describe("Preview Public Pages, Settings & API Boundary", () => {
       await expect(page.locator("h1")).toBeVisible();
     });
 
-    await test.step("Verify non-existent content and channel routes return 404", async () => {
+    await test.step("存在しないコンテンツおよびチャンネルのルートが 404 を返すことを確認する", async () => {
       await runtimeMonitor.withAllowedConsoleError(/404|status of 404/i, async () => {
         const missingContentRes = await page.goto(`${previewBaseUrl}/contents/does-not-exist-e2e`);
         expect(missingContentRes?.status()).toBe(404);
@@ -72,13 +72,13 @@ test.describe("Preview Public Pages, Settings & API Boundary", () => {
     });
   });
 
-  test("Scenario 5: settings modal language switch persistence and API boundary errors", async ({
+  test("シナリオ 5: 設定モーダルの言語切替永続化と API 境界異常系", async ({
     page,
     request,
     previewBaseUrl,
     previewData,
   }) => {
-    await test.step("Switch language in SettingsModal and verify persistence across reload", async () => {
+    await test.step("SettingsModal で言語を切り替えリロード後の永続化を確認する", async () => {
       await page.goto(`${previewBaseUrl}/`);
       await expect(page.locator("h1")).toBeVisible();
 
@@ -106,7 +106,7 @@ test.describe("Preview Public Pages, Settings & API Boundary", () => {
       expect(storedEn).toBe("en");
     });
 
-    await test.step("Verify API 400/404 boundary responses", async () => {
+    await test.step("API の 400/404 境界レスポンスを確認する", async () => {
       const verifyRejectedUpload = async (
         res: import("@playwright/test").APIResponse,
         expectedSubstring: string,

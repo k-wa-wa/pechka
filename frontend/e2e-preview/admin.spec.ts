@@ -1,15 +1,15 @@
 import { type AdminContentsPage, expect, test } from "./fixtures";
 import { hasAdminContentsResponseShape } from "./helpers";
 
-test.describe("Preview Admin List & Write Journey", () => {
-  test("Scenario 2: admin list API contract, seed state, sort, and pagination", async ({
+test.describe("Preview 管理画面一覧・書き込みジャーニー", () => {
+  test("シナリオ 2: 管理一覧 API 契約・seed 状態・ソート・ページネーション", async ({
     page,
     request,
     previewBaseUrl,
   }) => {
     let initialAdminPage: AdminContentsPage;
 
-    await test.step("Verify GET /api/v1/admin/contents contract and non-empty seed data", async () => {
+    await test.step("GET /api/v1/admin/contents の契約と非空 seed データを確認する", async () => {
       const res = await request.get(`${previewBaseUrl}/api/v1/admin/contents?limit=20`);
       expect(res.status()).toBe(200);
       const data: unknown = await res.json();
@@ -19,14 +19,14 @@ test.describe("Preview Admin List & Write Journey", () => {
       expect(initialAdminPage.contents.length).toBeGreaterThanOrEqual(1);
     });
 
-    await test.step("Open /admin and verify heading, item count, and table rows", async () => {
+    await test.step("/admin を開き見出し・件数・テーブル行を確認する", async () => {
       await page.goto(`${previewBaseUrl}/admin`);
       await expect(page.locator("h1")).toContainText(/Admin Panel|管理画面/);
       await expect(page.getByText(/\d+\s*(items|件)/)).toBeVisible();
       await expect(page.locator("tbody tr.admin-table-row").first()).toBeVisible();
     });
 
-    await test.step("Change sort order (title_asc -> updated_desc) and verify table updates", async () => {
+    await test.step("並び順を切り替え（title_asc → updated_desc）テーブル更新を確認する", async () => {
       const sortSelect = page.getByLabel(/Sort by|並び替え/);
       await expect(sortSelect).toBeVisible();
       const titleCells = page.locator("tbody tr.admin-table-row td:first-child");
@@ -63,7 +63,7 @@ test.describe("Preview Admin List & Write Journey", () => {
         .toEqual(sortDescBody.contents.map((c) => c.title));
     });
 
-    await test.step("Verify Next/Previous pagination when has_next is true", async () => {
+    await test.step("has_next が true の場合に次へ・前へページネーションを確認する", async () => {
       const nextBtn = page.getByRole("button", { name: /^(Next|次へ)$/ });
       const prevBtn = page.getByRole("button", { name: /^(Previous|前へ)$/ });
 
@@ -72,7 +72,7 @@ test.describe("Preview Admin List & Write Journey", () => {
         test.info().annotations.push({
           type: "note",
           description:
-            "Admin contents fit on a single page (has_next=false); skipped multi-page transition.",
+            "管理一覧が 1 ページに収まっているため（has_next=false）、複数ページ遷移をスキップする。",
         });
         return;
       }
@@ -99,7 +99,7 @@ test.describe("Preview Admin List & Write Journey", () => {
     });
   });
 
-  test("Scenario 3: admin write journey (upload -> publish -> view -> search -> edit -> archive/unarchive -> delete)", async ({
+  test("シナリオ 3: 管理画面書き込み一連ジャーニー（アップロード→公開→閲覧→検索→編集→アーカイブ/解除→削除）", async ({
     page,
     request,
     previewBaseUrl,
@@ -124,7 +124,7 @@ test.describe("Preview Admin List & Write Journey", () => {
     let contentId = "";
     let shortId = "";
 
-    await test.step("Step 1: Upload test markdown document via /admin UploadModal", async () => {
+    await test.step("Step 1: /admin のアップロードモーダルからテスト用 Markdown をアップロードする", async () => {
       await page.goto(`${previewBaseUrl}/admin`);
       await expect(page.locator("h1")).toContainText(/Admin Panel|管理画面/);
 
@@ -168,7 +168,7 @@ test.describe("Preview Admin List & Write Journey", () => {
       await previewData.waitForAdminContent(contentId, (c) => c.title === initialTitle);
     });
 
-    await test.step("Step 2: Verify public listing, channel page, and document detail viewer", async () => {
+    await test.step("Step 2: 公開一覧・チャンネルページ・ドキュメント詳細ビューアを確認する", async () => {
       await previewData.waitForPublicContent(
         shortId,
         (c) => c.title === initialTitle && c.status === "ready",
@@ -198,7 +198,7 @@ test.describe("Preview Admin List & Write Journey", () => {
       expect(await docRes.text()).toContain(markdownMarker);
     });
 
-    await test.step("Step 3: Search via SearchModal and navigate to detail page", async () => {
+    await test.step("Step 3: SearchModal で検索し詳細ページへ遷移する", async () => {
       await previewData.waitForSearchHit(previewData.searchKeyword, shortId);
 
       await page.locator("header button.header-btn").click();
@@ -215,7 +215,7 @@ test.describe("Preview Admin List & Write Journey", () => {
       await expect(page.locator("h1")).toHaveText(initialTitle);
     });
 
-    await test.step("Step 4: Edit title and channel in /admin and verify sync", async () => {
+    await test.step("Step 4: /admin でタイトル・チャンネルを編集し同期を確認する", async () => {
       await page.goto(`${previewBaseUrl}/admin`);
       const row = page.locator("tr.admin-table-row", { hasText: initialTitle });
       await expect(row).toBeVisible();
@@ -260,7 +260,7 @@ test.describe("Preview Admin List & Write Journey", () => {
       await expect(page.locator('a[href="/channels/bluray"]')).toBeVisible();
     });
 
-    await test.step("Step 5: Archive and unarchive content and verify public visibility", async () => {
+    await test.step("Step 5: コンテンツをアーカイブおよびアーカイブ解除し公開状態の変化を確認する", async () => {
       await page.goto(`${previewBaseUrl}/admin`);
       const row = page.locator("tr.admin-table-row", { hasText: updatedTitle });
       await expect(row).toBeVisible();
@@ -300,7 +300,7 @@ test.describe("Preview Admin List & Write Journey", () => {
       await previewData.waitForPublicContent(shortId, (c) => c.status === "ready");
     });
 
-    await test.step("Step 6: Soft-delete test content and verify removal from admin and public APIs", async () => {
+    await test.step("Step 6: テスト用コンテンツを論理削除し管理・公開 API からの消去を確認する", async () => {
       const delRes = await request.delete(`${previewBaseUrl}/api/v1/admin/contents/${contentId}`);
       expect(delRes.status()).toBe(204);
 
