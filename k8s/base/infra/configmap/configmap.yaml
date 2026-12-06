@@ -15,5 +15,5 @@ data:
   s3-endpoint: "minio:9000"
   s3-fallback-endpoint: "minio:9000"
   bare-web-proxy-url: "http://bare-web-proxy-service.bare-web-proxy.svc.cluster.local"
-  openai-model: "preview/Kimi-K2.6"
-  openai-base-url: "https://api.ai.sakura.ad.jp/v1"
+  openai-model: "auto"
+  openai-base-url: "http://litellm.litellm.svc.cluster.local:4000/v1"

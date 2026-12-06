@@ -60,7 +60,7 @@ func RunFilter(ctx context.Context, osArgs []string) error {
 func filterCandidates(ctx context.Context, candidates []Candidate, topN int) ([]Candidate, error) {
 	aiClient := shared.NewOpenAIClient()
 	if !aiClient.IsConfigured() {
-		return nil, fmt.Errorf("OPENAI_API_KEY is not configured")
+		return nil, fmt.Errorf("OPENAI_API_KEY_FILE or OPENAI_API_KEY is not configured")
 	}
 
 	log.Printf("filter: running LLM-based trend filter via OpenAI API...")

@@ -5,6 +5,7 @@ kind: Kustomization
 namespace: pechka
 
 resources:
+  - serviceaccount.yaml
   - workflow.yaml
   - aivisspeech.yaml
   - cron-ai.yaml
@@ -17,6 +18,10 @@ generatorOptions:
   disableNameSuffixHash: true
 
 configMapGenerator:
+  - name: tech-feed-spiffe-helper-config
+    namespace: pechka
+    files:
+      - helper.conf=spiffe-helper.conf
   - name: tech-feed-sources-ai
     namespace: pechka
     files:

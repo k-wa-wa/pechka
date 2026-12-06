@@ -56,6 +56,15 @@ spec:
 
     # 2. collect (Gathers article candidates, filters trends, verifies primary sources, and composes script.json)
     - name: collect
+      metadata:
+        labels:
+          app: tech-feed-collect
+      serviceAccountName: tech-feed-collect
+      automountServiceAccountToken: false
+      executor:
+        serviceAccountName: tech-feed-collect
+      securityContext:
+        fsGroup: 65532
       inputs:
         parameters:
           - name: since-days
@@ -85,12 +94,8 @@ spec:
             cpu: "500m"
             memory: 512Mi
         env:
-          - name: OPENAI_API_KEY
-            valueFrom:
-              secretKeyRef:
-                name: openai-secret
-                key: OPENAI_API_KEY
-                optional: true
+          - name: OPENAI_API_KEY_FILE
+            value: "/var/run/spiffe-jwt/litellm.jwt"
           - name: OPENAI_BASE_URL
             valueFrom:
               configMapKeyRef:
@@ -113,10 +118,70 @@ spec:
           - name: sources
             mountPath: /etc/tech-feed
             readOnly: true
+          - name: spiffe-jwt
+            mountPath: /var/run/spiffe-jwt
+            readOnly: true
+      sidecars:
+        - name: spiffe-helper
+          image: ghcr.io/spiffe/spiffe-helper:0.12.4
+          command:
+            - /spiffe-helper
+          args:
+            - -config
+            - /etc/spiffe-helper/helper.conf
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          ports:
+            - containerPort: 8081
+          livenessProbe:
+            httpGet:
+              path: /live
+              port: 8081
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8081
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          volumeMounts:
+            - name: spiffe-helper-config
+              mountPath: /etc/spiffe-helper
+              readOnly: true
+            - name: spiffe-jwt
+              mountPath: /var/run/spiffe-jwt
+            - name: spiffe-workload-api
+              mountPath: /spiffe-workload-api
+              readOnly: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
       volumes:
         - name: sources
           configMap:
             name: "{{inputs.parameters.sources-config}}"
+        - name: spiffe-helper-config
+          configMap:
+            name: tech-feed-spiffe-helper-config
+        - name: spiffe-jwt
+          emptyDir:
+            medium: Memory
+        - name: spiffe-workload-api
+          csi:
+            driver: csi.spiffe.io
+            readOnly: true
 
       outputs:
         parameters:
