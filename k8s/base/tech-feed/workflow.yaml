@@ -139,7 +139,9 @@ spec:
               drop:
                 - ALL
           ports:
+            # WorkflowTemplate CRD の既定値補完 (protocol: TCP) による Argo CD OutOfSync ループを防ぐため明示する
             - containerPort: 8081
+              protocol: TCP
           livenessProbe:
             httpGet:
               path: /live
