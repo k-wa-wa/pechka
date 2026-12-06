@@ -4,55 +4,50 @@ set -euo pipefail
 # pechka batch-tech-feed collect ローカル実行用スクリプト
 #
 # このスクリプトは k8s マニフェストから各種設定値を抽出し、
-# SOPS で暗号化された Secret を復号して環境変数に設定した上で、
+# 環境変数 OPENAI_API_KEY_FILE（JWT-SVID ファイル）または OPENAI_API_KEY を用いて
 # go run ./batch-tech-feed/collect を実行する。
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
 CONFIGMAP_FILE="k8s/base/infra/configmap/configmap.yaml"
-PROD_SECRETS_FILE="k8s/overlays/prod/secrets/prod-secrets.yaml"
 
 if [ ! -f "$CONFIGMAP_FILE" ]; then
   echo "Error: ConfigMap ファイル ($CONFIGMAP_FILE) が見つかりません。" >&2
   exit 1
 fi
 
-if [ ! -f "$PROD_SECRETS_FILE" ]; then
-  echo "Error: Secret ファイル ($PROD_SECRETS_FILE) が見つかりません。" >&2
+# 1. 認証情報の確認（OPENAI_API_KEY_FILE を優先し、ローカル検証用に OPENAI_API_KEY も許容）
+if [ -n "${OPENAI_API_KEY_FILE:-}" ]; then
+  if [ ! -r "$OPENAI_API_KEY_FILE" ]; then
+    echo "Error: OPENAI_API_KEY_FILE ($OPENAI_API_KEY_FILE) が存在しないか読み取れません。" >&2
+    exit 1
+  fi
+  export OPENAI_API_KEY_FILE
+  echo "=== OPENAI_API_KEY_FILE を使用 ==="
+  echo "  OPENAI_API_KEY_FILE: $OPENAI_API_KEY_FILE"
+elif [ -n "${OPENAI_API_KEY:-}" ]; then
+  export OPENAI_API_KEY
+  echo "=== OPENAI_API_KEY を使用 ==="
+else
+  echo "Error: 認証情報が設定されていません。" >&2
+  echo "SPIRE JWT-SVID ファイルを使う場合は OPENAI_API_KEY_FILE=<path> を、" >&2
+  echo "ローカルテスト等で直接 API キーを使う場合は OPENAI_API_KEY=<key> を指定してください。" >&2
   exit 1
 fi
 
-# 1. SOPS を用いた Secret 復元
-if ! command -v sops &> /dev/null; then
-  echo "Error: sops コマンドがインストールされていません。" >&2
-  echo "brew install sops 等で sops をインストールしてください。" >&2
-  exit 1
-fi
-
-echo "=== SOPS から Secret を復元中 ==="
-OPENAI_API_KEY=$(sops -d --extract '["OPENAI_API_KEY"]' "$PROD_SECRETS_FILE" 2>/dev/null || \
-                 sops -d "$PROD_SECRETS_FILE" | grep -E "^\s*OPENAI_API_KEY:" | awk '{print $2}')
-export OPENAI_API_KEY
-
-if [ -z "$OPENAI_API_KEY" ]; then
-  echo "Error: OPENAI_API_KEY の取得に失敗しました。" >&2
-  exit 1
-fi
-echo "OPENAI_API_KEY の復元に成功した。"
-
-# 2. k8s ConfigMap (yaml) から設定値の取得
+# 2. k8s ConfigMap (yaml) から設定値の取得（環境変数での上書きを許可）
 get_config_val() {
   local key="$1"
   grep -E "^\s*${key}:" "$CONFIGMAP_FILE" | head -n 1 | sed -E 's/^[[:space:]]*[a-zA-Z0-9_-]+:[[:space:]]*"?([^"]*)"?/\1/'
 }
 
-export OPENAI_BASE_URL="$(get_config_val "openai-base-url")"
-export OPENAI_MODEL="$(get_config_val "openai-model")"
+export OPENAI_BASE_URL="${OPENAI_BASE_URL:-$(get_config_val "openai-base-url")}"
+export OPENAI_MODEL="${OPENAI_MODEL:-$(get_config_val "openai-model")}"
 export BARE_WEB_PROXY_URL="${BARE_WEB_PROXY_URL:-https://bwproxy.cluster.wpc/}"
 export SKIP_TLS_VERIFY="${SKIP_TLS_VERIFY:-true}"
 
-echo "=== K8s ConfigMap および固定値から取得した設定 ==="
+echo "=== K8s ConfigMap および環境変数から取得した設定 ==="
 echo "  OPENAI_BASE_URL: $OPENAI_BASE_URL"
 echo "  OPENAI_MODEL: $OPENAI_MODEL"
 echo "  BARE_WEB_PROXY_URL: $BARE_WEB_PROXY_URL"
