@@ -2,6 +2,7 @@ package shared
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -130,6 +131,8 @@ func TestOpenAIClient_Complete_RetriesTransientInvalidOrMissingTokenFile(t *test
 			t.Setenv("OPENAI_BASE_URL", srv.URL)
 
 			client := NewOpenAIClient()
+			client.missingWaitMax = 300 * time.Millisecond
+			client.missingPollPeriod = 20 * time.Millisecond
 			client.retryDelays = []time.Duration{20 * time.Millisecond, 40 * time.Millisecond, 80 * time.Millisecond}
 
 			errCh := make(chan error, 1)
@@ -189,6 +192,8 @@ func TestOpenAIClient_Complete_FailsWhenTokenFileRemainsInvalidOrMissing(t *test
 			t.Setenv("OPENAI_BASE_URL", srv.URL)
 
 			client := NewOpenAIClient()
+			client.missingWaitMax = 5 * time.Millisecond
+			client.missingPollPeriod = 2 * time.Millisecond
 			client.retryDelays = []time.Duration{time.Millisecond, time.Millisecond}
 
 			_, err := client.Complete(context.Background(), "prompt")
@@ -244,19 +249,89 @@ func TestOpenAIClient_Complete_StaticAPIKeyFallback(t *testing.T) {
 	}
 }
 
-func TestOpenAIClient_Complete_ContextCancelledDuringRetry(t *testing.T) {
-	tokenPath := filepath.Join(t.TempDir(), "missing.jwt")
+func TestOpenAIClient_Complete_WaitsBeyondShortRetryWhenTokenFileMissing(t *testing.T) {
+	tokenPath := filepath.Join(t.TempDir(), "litellm.jwt")
+
+	var gotAuth string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuth = r.Header.Get("Authorization")
+		writeSSEContentResponse(w, "appeared")
+	}))
+	defer srv.Close()
+
 	t.Setenv("OPENAI_API_KEY_FILE", tokenPath)
 	t.Setenv("OPENAI_API_KEY", "")
+	t.Setenv("OPENAI_BASE_URL", srv.URL)
 
 	client := NewOpenAIClient()
-	client.retryDelays = []time.Duration{5 * time.Second}
+	if client.missingWaitMax < 30*time.Second {
+		t.Fatalf("default missingWaitMax = %v, want >= 30s", client.missingWaitMax)
+	}
+	client.missingWaitMax = 500 * time.Millisecond
+	client.missingPollPeriod = 15 * time.Millisecond
+	client.retryDelays = []time.Duration{5 * time.Millisecond}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
-	defer cancel()
+	errCh := make(chan error, 1)
+	go func() {
+		// short retry (5ms) よりも十分に長い待機後に初回ファイルを生成する
+		time.Sleep(80 * time.Millisecond)
+		errCh <- os.WriteFile(tokenPath, []byte("hdr.pay.sig"), 0o600)
+	}()
 
-	_, err := client.Complete(ctx, "prompt")
-	if err == nil {
-		t.Fatal("expected context deadline exceeded error, got nil")
+	res, err := client.Complete(context.Background(), "prompt")
+	if writeErr := <-errCh; writeErr != nil {
+		t.Fatalf("failed to write token file: %v", writeErr)
+	}
+	if err != nil {
+		t.Fatalf("Complete failed while waiting for initial token file: %v", err)
+	}
+	if res != "appeared" {
+		t.Fatalf("unexpected response: %q", res)
+	}
+	if gotAuth != "Bearer hdr.pay.sig" {
+		t.Errorf("Authorization = %q, want %q", gotAuth, "Bearer hdr.pay.sig")
+	}
+}
+
+func TestOpenAIClient_Complete_ContextCancelledDuringRetry(t *testing.T) {
+	tests := []struct {
+		name       string
+		createFile bool
+	}{
+		{name: "while waiting for missing file", createFile: false},
+		{name: "while retrying invalid file", createFile: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tokenPath := filepath.Join(t.TempDir(), "token.jwt")
+			if tt.createFile {
+				if err := os.WriteFile(tokenPath, []byte("invalid"), 0o600); err != nil {
+					t.Fatalf("failed to write invalid token file: %v", err)
+				}
+			}
+
+			t.Setenv("OPENAI_API_KEY_FILE", tokenPath)
+			t.Setenv("OPENAI_API_KEY", "")
+
+			client := NewOpenAIClient()
+			client.missingWaitMax = 5 * time.Second
+			client.missingPollPeriod = 5 * time.Second
+			client.retryDelays = []time.Duration{5 * time.Second}
+
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+			defer cancel()
+
+			start := time.Now()
+			_, err := client.Complete(ctx, "prompt")
+			elapsed := time.Since(start)
+
+			if !errors.Is(err, context.DeadlineExceeded) {
+				t.Fatalf("err = %v, want errors.Is(..., context.DeadlineExceeded)", err)
+			}
+			if elapsed >= time.Second {
+				t.Fatalf("Complete took %v, expected prompt cancellation (< 1s)", elapsed)
+			}
+		})
 	}
 }

@@ -6,6 +6,14 @@ set -euo pipefail
 # このスクリプトは k8s マニフェストから各種設定値を抽出し、
 # 環境変数 OPENAI_API_KEY_FILE（JWT-SVID ファイル）または OPENAI_API_KEY を用いて
 # go run ./batch-tech-feed/collect を実行する。
+#
+# 注意:
+#   - ConfigMap の既定 OPENAI_BASE_URL (http://litellm.litellm.svc.cluster.local:4000/v1) は
+#     クラスタ内専用 URL であり、クラスタ外からは名前解決できない。
+#   - クラスタ外から LiteLLM へ接続する場合は、kubectl port-forward 等で到達可能な URL を
+#     OPENAI_BASE_URL に指定すること（また LiteLLM の Envoy は JWT-SVID のみ受け付ける）。
+#   - 外部の OpenAI 互換 API に対して静的キー (OPENAI_API_KEY) で試す場合は、
+#     OPENAI_BASE_URL と OPENAI_MODEL の両方を接続先に合う値へ上書きすること。
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
@@ -29,10 +37,14 @@ if [ -n "${OPENAI_API_KEY_FILE:-}" ]; then
 elif [ -n "${OPENAI_API_KEY:-}" ]; then
   export OPENAI_API_KEY
   echo "=== OPENAI_API_KEY を使用 ==="
+  echo "  注意: クラスタ内 LiteLLM は静的 API キーを受け付けないため、外部互換 API を使う場合は"
+  echo "        OPENAI_BASE_URL と OPENAI_MODEL をあわせて上書きしてください。"
 else
   echo "Error: 認証情報が設定されていません。" >&2
-  echo "SPIRE JWT-SVID ファイルを使う場合は OPENAI_API_KEY_FILE=<path> を、" >&2
-  echo "ローカルテスト等で直接 API キーを使う場合は OPENAI_API_KEY=<key> を指定してください。" >&2
+  echo "SPIRE JWT-SVID ファイルを使う場合: OPENAI_API_KEY_FILE=<path>" >&2
+  echo "  (クラスタ外からは port-forward 先の URL を OPENAI_BASE_URL に指定してください)" >&2
+  echo "外部の OpenAI 互換 API で静的 API キーを使う場合:" >&2
+  echo "  OPENAI_API_KEY=<key> OPENAI_BASE_URL=<url> OPENAI_MODEL=<model>" >&2
   exit 1
 fi
 
@@ -52,6 +64,11 @@ echo "  OPENAI_BASE_URL: $OPENAI_BASE_URL"
 echo "  OPENAI_MODEL: $OPENAI_MODEL"
 echo "  BARE_WEB_PROXY_URL: $BARE_WEB_PROXY_URL"
 echo "  SKIP_TLS_VERIFY: $SKIP_TLS_VERIFY"
+
+if [[ "$OPENAI_BASE_URL" == *".svc.cluster.local"* ]]; then
+  echo "Warning: OPENAI_BASE_URL ($OPENAI_BASE_URL) はクラスタ内専用 URL である。" >&2
+  echo "         クラスタ外から実行する場合は到達可能な URL へ OPENAI_BASE_URL を上書きすること。" >&2
+fi
 
 # 3. コマンド引数の解析
 MODE="${1:-pipeline}"   # サブコマンド (pipeline / collect / filter / enrich / compose)
