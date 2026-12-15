@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import AdminView from "@/components/AdminView";
 import { getAdminContents, getChannels } from "@/lib/api";
+import { getServerT } from "@/lib/i18n/catalogs";
 
 export const dynamic = "force-dynamic";
 
+const t = getServerT();
+
 export const metadata: Metadata = {
-  title: "Admin — pechka",
+  title: t("metadata.adminTitle"),
 };
 
 const PAGE_SIZE = 20;

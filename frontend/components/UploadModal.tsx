@@ -137,7 +137,7 @@ export default function UploadModal({ channels, onClose, onUploaded }: Props) {
           label={t("uploadModal.tagsLabel")}
           value={tags}
           disabled={uploading}
-          placeholder="tag1, tag2, tag3"
+          placeholder={t("common.tagsPlaceholder")}
           onChange={(e) => setTags(e.target.value)}
         />
 

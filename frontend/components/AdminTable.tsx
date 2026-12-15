@@ -23,6 +23,7 @@ import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { useT } from "@/lib/i18n/useT";
 import type { AdminContentSort, Channel, Content, ContentStatus } from "@/lib/types";
 import EditModal from "./EditModal";
+import { CONTENT_TYPE_LABEL_KEYS } from "./HomeView";
 import SubtitleEditorModal from "./SubtitleEditorModal";
 import UploadModal from "./UploadModal";
 
@@ -50,13 +51,6 @@ const STATUS_LABEL: Record<ContentStatus, string> = {
   processing: "Processing",
   ready: "Ready",
   error: "Error",
-};
-
-const CONTENT_TYPE_LABEL: Record<string, string> = {
-  video: "Video",
-  image_gallery: "Gallery",
-  vr360: "VR360",
-  document: "Document",
 };
 
 export default function AdminTable({
@@ -262,11 +256,14 @@ export default function AdminTable({
               </TableCell>
 
               <TableCell className="pechka-table-nowrap">
+                {/* nuage-i18n-ignore: デフォルトチャンネルの識別子（翻訳対象の文言ではない） */}
                 <Chip>{content.channel_id ?? "bluray"}</Chip>
               </TableCell>
 
               <TableCell className="pechka-table-nowrap pechka-table-muted">
-                {CONTENT_TYPE_LABEL[content.content_type] ?? content.content_type}
+                {CONTENT_TYPE_LABEL_KEYS[content.content_type]
+                  ? t(CONTENT_TYPE_LABEL_KEYS[content.content_type])
+                  : content.content_type}
               </TableCell>
 
               <TableCell className="pechka-table-nowrap">

@@ -27,12 +27,18 @@ export type MessageArgs = {
 	'common.itemsCount': { count: number }
 	'common.loadingText': {}
 	'common.noContents': {}
+	'common.tagsPlaceholder': {}
 	'contentDetail.durationText': { minutes: number; seconds: number }
 	'contentDetail.publishedText': { date: string }
+	'contentType.documentLabel': {}
+	'contentType.galleryLabel': {}
+	'contentType.videoLabel': {}
+	'contentType.vr360Label': {}
 	'documentViewer.code.copiedLabel': {}
 	'documentViewer.code.copyLabel': {}
 	'documentViewer.empty': {}
 	'documentViewer.loadingText': {}
+	'documentViewer.pdfTitle': {}
 	'editModal.channelLabel': {}
 	'editModal.descriptionLabel': {}
 	'editModal.saveLabel': {}
@@ -50,6 +56,10 @@ export type MessageArgs = {
 	'home.title': {}
 	'locale.name.en': {}
 	'locale.name.ja': {}
+	'metadata.adminTitle': {}
+	'metadata.channelTitle': { name: string }
+	'metadata.contentTitle': { title: string }
+	'metadata.description': {}
 	'nav.adminLabel': {}
 	'nav.channels.empty': {}
 	'nav.channels.title': {}
@@ -61,7 +71,11 @@ export type MessageArgs = {
 	'notFound.text': {}
 	'player.video.empty': {}
 	'player.video.loadingText': {}
+	'player.video.qualityAudioLabel': {}
+	'player.video.qualityAutoLabel': {}
 	'player.video.qualityLabel': {}
+	'player.video.qualityOriginalLabel': {}
+	'player.video.subtitleJaLabel': {}
 	'player.vr.empty': {}
 	'player.vr.loadingText': {}
 	'search.placeholder': {}

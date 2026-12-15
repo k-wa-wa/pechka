@@ -36,6 +36,26 @@ Sample body text.`}
     const iframe = container.querySelector("iframe");
     expect(iframe).not.toBeNull();
     expect(iframe?.getAttribute("src")).toContain("#toolbar=0&navpanes=0");
+    expect(iframe?.getAttribute("title")).toBe("PDF Document");
+  });
+
+  it("uses Japanese fallback title for PDF iframe when Japanese is selected", () => {
+    localStorage.setItem("pechka_lang", "ja");
+    try {
+      const { container } = render(
+        <LanguageProvider>
+          <DocumentViewer
+            documentKey="resources/documents/doc002/document.pdf"
+            documentMimeType="application/pdf"
+          />
+        </LanguageProvider>,
+      );
+
+      const iframe = container.querySelector("iframe");
+      expect(iframe?.getAttribute("title")).toBe("PDF ドキュメント");
+    } finally {
+      localStorage.clear();
+    }
   });
 
   it("renders not found state when key is missing", () => {

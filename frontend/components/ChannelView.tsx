@@ -30,7 +30,7 @@ export default function ChannelView({ channel, contents, currentType }: Props) {
 
   const options: SegmentOption<string>[] = CONTENT_TYPES.map((opt) => ({
     value: opt.value,
-    label: opt.labelKey ? t(opt.labelKey) : (opt.label ?? ""),
+    label: t(opt.labelKey),
   }));
 
   function handleTypeChange(value: string) {

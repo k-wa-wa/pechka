@@ -3,6 +3,7 @@ import { CONTENTS } from "@/mocks/fixtures";
 import ContentCard from "./ContentCard";
 
 const meta: Meta<typeof ContentCard> = {
+  // nuage-i18n-ignore: Storybook のストーリー階層名（画面表示文言ではない）
   title: "Components/ContentCard",
   component: ContentCard,
   parameters: { layout: "padded" },

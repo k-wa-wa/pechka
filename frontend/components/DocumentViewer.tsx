@@ -106,6 +106,7 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
   return (
     <div className="pechka-code-block">
       <div className="pechka-code-header">
+        {/* nuage-i18n-ignore: コードブロックの言語識別子フォールバック（翻訳対象外） */}
         <span>{lang || "text"}</span>
         <Button size="sm" variant="secondary" onClick={handleCopy}>
           {copied ? t("documentViewer.code.copiedLabel") : t("documentViewer.code.copyLabel")}
@@ -431,7 +432,7 @@ export default function DocumentViewer({
       {viewerKind === "pdf" && resourceUrl ? (
         <iframe
           src={`${resourceUrl}#toolbar=0&navpanes=0`}
-          title={title || "PDF Document"}
+          title={title || t("documentViewer.pdfTitle")}
           className="pechka-doc-pdf"
         />
       ) : loading ? (

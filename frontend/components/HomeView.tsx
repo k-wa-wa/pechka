@@ -3,21 +3,32 @@
 import { Container, EmptyState, Grid, Page, Segmented, type SegmentOption } from "@nuage/ui";
 import { useRouter } from "next/navigation";
 import ContentCard from "@/components/ContentCard";
+import type { MessageId } from "@/lib/i18n/t";
 import { useT } from "@/lib/i18n/useT";
 import type { ContentType, MongoContent } from "@/lib/types";
 
+export const CONTENT_TYPE_LABEL_KEYS = {
+  video: "contentType.videoLabel",
+  image_gallery: "contentType.galleryLabel",
+  vr360: "contentType.vr360Label",
+  document: "contentType.documentLabel",
+} as const satisfies Record<ContentType, MessageId>;
+
+export type ContentFilterLabelKey =
+  | "home.filter.allLabel"
+  | (typeof CONTENT_TYPE_LABEL_KEYS)[ContentType];
+
 export interface ContentFilterOption {
   value: ContentType | "";
-  labelKey?: "home.filter.allLabel";
-  label?: string;
+  labelKey: ContentFilterLabelKey;
 }
 
 export const CONTENT_TYPES: ContentFilterOption[] = [
   { value: "", labelKey: "home.filter.allLabel" },
-  { value: "video", label: "Video" },
-  { value: "image_gallery", label: "Gallery" },
-  { value: "vr360", label: "VR360" },
-  { value: "document", label: "Document" },
+  { value: "video", labelKey: CONTENT_TYPE_LABEL_KEYS.video },
+  { value: "image_gallery", labelKey: CONTENT_TYPE_LABEL_KEYS.image_gallery },
+  { value: "vr360", labelKey: CONTENT_TYPE_LABEL_KEYS.vr360 },
+  { value: "document", labelKey: CONTENT_TYPE_LABEL_KEYS.document },
 ];
 
 interface Props {
@@ -31,7 +42,7 @@ export default function HomeView({ gridItems, currentType }: Props) {
 
   const options: SegmentOption<string>[] = CONTENT_TYPES.map((opt) => ({
     value: opt.value,
-    label: opt.labelKey ? t(opt.labelKey) : (opt.label ?? ""),
+    label: t(opt.labelKey),
   }));
 
   function handleTypeChange(value: string) {

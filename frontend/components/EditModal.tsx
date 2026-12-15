@@ -109,7 +109,7 @@ export default function EditModal({ content, channels, onClose, onSave }: Props)
           label={t("editModal.tagsLabel")}
           value={tags}
           disabled={saving}
-          placeholder="tag1, tag2, tag3"
+          placeholder={t("common.tagsPlaceholder")}
           onChange={(e) => setTags(e.target.value)}
         />
 

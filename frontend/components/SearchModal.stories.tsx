@@ -4,6 +4,7 @@ import { expect, userEvent, within } from "storybook/test";
 import SearchModal from "./SearchModal";
 
 const meta: Meta<typeof SearchModal> = {
+  // nuage-i18n-ignore: Storybook のストーリー階層名（画面表示文言ではない）
   title: "Components/SearchModal",
   component: SearchModal,
   parameters: { layout: "fullscreen" },

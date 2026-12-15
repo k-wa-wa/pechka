@@ -3,15 +3,10 @@
 import { Card, Chip, Stack } from "@nuage/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { CONTENT_TYPE_LABEL_KEYS } from "@/components/HomeView";
+import { useT } from "@/lib/i18n/useT";
 import { getPlaceholderUrl, getThumbnailUrl } from "@/lib/thumbnail";
-import type { ContentType, MongoContent } from "@/lib/types";
-
-const CONTENT_TYPE_LABEL: Record<ContentType, string> = {
-  video: "Video",
-  image_gallery: "Gallery",
-  vr360: "VR360",
-  document: "Document",
-};
+import type { MongoContent } from "@/lib/types";
 
 function formatDuration(seconds: number): string {
   const h = Math.floor(seconds / 3600);
@@ -27,6 +22,7 @@ interface Props {
 
 export default function ContentCard({ content }: Props) {
   const router = useRouter();
+  const t = useT();
   const thumbnailUrl = getThumbnailUrl(content.thumbnail_key);
   const placeholderUrl = getPlaceholderUrl(content.content_type);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -73,7 +69,11 @@ export default function ContentCard({ content }: Props) {
         )}
 
         <span className="pechka-content-type-badge">
-          <Chip tone="accent">{CONTENT_TYPE_LABEL[content.content_type]}</Chip>
+          <Chip tone="accent">
+            {CONTENT_TYPE_LABEL_KEYS[content.content_type]
+              ? t(CONTENT_TYPE_LABEL_KEYS[content.content_type])
+              : content.content_type}
+          </Chip>
         </span>
       </div>
 

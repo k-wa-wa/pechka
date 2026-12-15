@@ -1,11 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import CockpitShell from "@/components/CockpitShell";
+import { getServerT } from "@/lib/i18n/catalogs";
 import { LanguageProvider } from "@/lib/i18n/LanguageContext";
+
+const t = getServerT();
 
 export const metadata: Metadata = {
   title: "pechka",
-  description: "Media streaming platform",
+  description: t("metadata.description"),
   appleWebApp: {
     title: "pechka",
     capable: true,

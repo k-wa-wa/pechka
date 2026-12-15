@@ -4,6 +4,7 @@ import { CONTENTS, VARIANTS } from "@/mocks/fixtures";
 import ContentDetailView from "./ContentDetailView";
 
 const meta: Meta<typeof ContentDetailView> = {
+  // nuage-i18n-ignore: Storybook のストーリー階層名（画面表示文言ではない）
   title: "Components/ContentDetailView",
   component: ContentDetailView,
   parameters: { layout: "fullscreen" },
@@ -82,6 +83,7 @@ export const DocumentPDF: Story = {
     content: {
       ...CONTENTS.find((c) => c.short_id === "doc001")!,
       short_id: "doc002",
+      // nuage-i18n-ignore: Storybook サンプルデータ（翻訳対象外）
       title: "システム構成ガイド (PDF)",
       document_key: "resources/documents/doc002/document.pdf",
       document_mime_type: "application/pdf",

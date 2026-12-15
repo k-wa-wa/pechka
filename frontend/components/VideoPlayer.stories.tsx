@@ -3,6 +3,7 @@ import { VARIANTS } from "@/mocks/fixtures";
 import VideoPlayer from "./VideoPlayer";
 
 const meta: Meta<typeof VideoPlayer> = {
+  // nuage-i18n-ignore: Storybook のストーリー階層名（画面表示文言ではない）
   title: "Components/VideoPlayer",
   component: VideoPlayer,
   parameters: { layout: "padded" },

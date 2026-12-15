@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import ContentDetailView from "@/components/ContentDetailView";
 import { getContent, getVariants } from "@/lib/api";
+import { getServerT } from "@/lib/i18n/catalogs";
 import type { MongoContent } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -12,9 +13,10 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { shortId } = await params;
+  const t = getServerT();
   try {
     const content = await getContent(shortId);
-    return { title: `${content.title} — pechka` };
+    return { title: t("metadata.contentTitle", { title: content.title }) };
   } catch {
     return { title: "pechka" };
   }

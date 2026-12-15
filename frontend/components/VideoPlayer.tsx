@@ -2,6 +2,7 @@
 
 import { Alert, EmptyState, Segmented, type SegmentOption, Stack } from "@nuage/ui";
 import { useEffect, useRef, useState } from "react";
+import type { MessageId } from "@/lib/i18n/t";
 import { useT } from "@/lib/i18n/useT";
 import type { MongoVariant } from "@/lib/types";
 
@@ -11,14 +12,11 @@ interface Props {
   hasSubtitles: boolean;
 }
 
-const QUALITY_LABELS: Record<string, string> = {
-  master: "Auto",
-  "1080p": "1080p",
-  "720p": "720p",
-  "480p": "480p",
-  audio: "Audio",
-  original: "Original",
-};
+const QUALITY_LABEL_KEYS = {
+  master: "player.video.qualityAutoLabel",
+  audio: "player.video.qualityAudioLabel",
+  original: "player.video.qualityOriginalLabel",
+} as const satisfies Record<string, MessageId>;
 
 export default function VideoPlayer({ variants, shortId, hasSubtitles }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -145,10 +143,12 @@ export default function VideoPlayer({ variants, shortId, hasSubtitles }: Props) 
   }
 
   const qualityOptions: SegmentOption<string>[] = [
-    ...(masterVariant ? [{ value: "master", label: "Auto" }] : []),
+    ...(masterVariant ? [{ value: "master", label: t("player.video.qualityAutoLabel") }] : []),
     ...qualityVariants.map((v) => ({
       value: v.variant_type,
-      label: QUALITY_LABELS[v.variant_type] ?? v.variant_type,
+      label: Object.hasOwn(QUALITY_LABEL_KEYS, v.variant_type)
+        ? t(QUALITY_LABEL_KEYS[v.variant_type as keyof typeof QUALITY_LABEL_KEYS])
+        : v.variant_type,
     })),
   ];
 
@@ -162,7 +162,7 @@ export default function VideoPlayer({ variants, shortId, hasSubtitles }: Props) 
               ref={trackRef}
               kind="subtitles"
               srcLang="ja"
-              label="日本語"
+              label={t("player.video.subtitleJaLabel")}
               src={`/api/v1/contents/${shortId}/subtitles/ja`}
               default
             />

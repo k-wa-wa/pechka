@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import ChannelView from "@/components/ChannelView";
 import { getChannel, getContents } from "@/lib/api";
+import { getServerT } from "@/lib/i18n/catalogs";
 import type { Channel, ContentType, MongoContent } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -13,9 +14,10 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { channelId } = await params;
+  const t = getServerT();
   try {
     const channel = await getChannel(channelId);
-    return { title: `${channel.name} — pechka` };
+    return { title: t("metadata.channelTitle", { name: channel.name }) };
   } catch {
     return { title: "pechka" };
   }
