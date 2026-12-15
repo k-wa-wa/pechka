@@ -2,7 +2,7 @@
 
 import { Alert, Button, Modal, SelectField, Stack, TextArea, TextField } from "@nuage/ui";
 import { useState } from "react";
-import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { useT } from "@/lib/i18n/useT";
 import type { Channel, Content, ContentStatus, UpdateContentRequest } from "@/lib/types";
 
 const FALLBACK_CHANNELS: Pick<Channel, "id" | "name">[] = [
@@ -28,7 +28,7 @@ export default function EditModal({ content, channels, onClose, onSave }: Props)
   const [status, setStatus] = useState<ContentStatus>(content.status);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { t } = useLanguage();
+  const t = useT();
 
   async function handleSave() {
     setSaving(true);
@@ -69,17 +69,17 @@ export default function EditModal({ content, channels, onClose, onSave }: Props)
       footer={
         <>
           <Button variant="secondary" disabled={saving} onClick={onClose}>
-            {t("editModal.btnCancel")}
+            {t("common.cancel")}
           </Button>
           <Button variant="primary" loading={saving} onClick={handleSave}>
-            {saving ? t("editModal.saving") : t("editModal.btnSave")}
+            {saving ? t("editModal.savingLabel") : t("editModal.saveLabel")}
           </Button>
         </>
       }
     >
       <Stack gap="lg">
         <SelectField
-          label={t("editModal.fieldChannel")}
+          label={t("editModal.channelLabel")}
           value={channelId}
           disabled={saving}
           onChange={(e) => setChannelId(e.target.value)}
@@ -90,14 +90,14 @@ export default function EditModal({ content, channels, onClose, onSave }: Props)
         />
 
         <TextField
-          label={t("editModal.fieldTitle")}
+          label={t("editModal.titleLabel")}
           value={title}
           disabled={saving}
           onChange={(e) => setTitle(e.target.value)}
         />
 
         <TextArea
-          label={t("editModal.fieldDescription")}
+          label={t("editModal.descriptionLabel")}
           value={description}
           disabled={saving}
           rows={4}
@@ -106,7 +106,7 @@ export default function EditModal({ content, channels, onClose, onSave }: Props)
         />
 
         <TextField
-          label={t("editModal.fieldTags")}
+          label={t("editModal.tagsLabel")}
           value={tags}
           disabled={saving}
           placeholder="tag1, tag2, tag3"
@@ -114,7 +114,7 @@ export default function EditModal({ content, channels, onClose, onSave }: Props)
         />
 
         <SelectField
-          label={t("editModal.fieldStatus")}
+          label={t("editModal.statusLabel")}
           value={status}
           disabled={saving}
           onChange={(e) => setStatus(e.target.value as ContentStatus)}

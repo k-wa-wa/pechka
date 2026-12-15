@@ -3,17 +3,17 @@
 import { Container, EmptyState, Grid, Page, Segmented, type SegmentOption } from "@nuage/ui";
 import { useRouter } from "next/navigation";
 import ContentCard from "@/components/ContentCard";
-import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { useT } from "@/lib/i18n/useT";
 import type { ContentType, MongoContent } from "@/lib/types";
 
 export interface ContentFilterOption {
   value: ContentType | "";
-  labelKey?: string;
+  labelKey?: "home.filter.allLabel";
   label?: string;
 }
 
 export const CONTENT_TYPES: ContentFilterOption[] = [
-  { value: "", labelKey: "filter.all" },
+  { value: "", labelKey: "home.filter.allLabel" },
   { value: "video", label: "Video" },
   { value: "image_gallery", label: "Gallery" },
   { value: "vr360", label: "VR360" },
@@ -27,7 +27,7 @@ interface Props {
 
 export default function HomeView({ gridItems, currentType }: Props) {
   const router = useRouter();
-  const { t } = useLanguage();
+  const t = useT();
 
   const options: SegmentOption<string>[] = CONTENT_TYPES.map((opt) => ({
     value: opt.value,
@@ -42,20 +42,20 @@ export default function HomeView({ gridItems, currentType }: Props) {
     <Page
       title={t("home.title")}
       titleAs="h1"
-      subtitle={`${gridItems.length} ${t("common.itemsCount")}`}
+      subtitle={t("common.itemsCount", { count: gridItems.length })}
       autoHideBars
       headerExtra={
         <Segmented
           options={options}
           value={currentType}
           onChange={handleTypeChange}
-          label={t("filter.contentType")}
+          label={t("home.filter.ariaLabel")}
         />
       }
     >
       <Container maxWidth="lg">
         {gridItems.length === 0 ? (
-          <EmptyState>{t("home.noContents")}</EmptyState>
+          <EmptyState>{t("common.noContents")}</EmptyState>
         ) : (
           <Grid minColWidth={260} gap="md">
             {gridItems.map((content) => (

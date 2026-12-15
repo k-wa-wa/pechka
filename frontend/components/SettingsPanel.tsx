@@ -3,18 +3,20 @@
 import { ListItem, ListSection } from "@nuage/ui";
 import { Check } from "lucide-react";
 import { type Language, useLanguage } from "@/lib/i18n/LanguageContext";
+import { useT } from "@/lib/i18n/useT";
 
 /** 設定項目リスト（PC の SettingsModal とスマホ設定タブで共用する）。 */
 export default function SettingsPanel() {
-  const { language, setLanguage, t } = useLanguage();
+  const { language, setLanguage } = useLanguage();
+  const t = useT();
 
   const items: { code: Language; label: string }[] = [
-    { code: "ja", label: t("settings.langJa") },
-    { code: "en", label: t("settings.langEn") },
+    { code: "ja", label: t("locale.name.ja") },
+    { code: "en", label: t("locale.name.en") },
   ];
 
   return (
-    <ListSection title={t("settings.language")}>
+    <ListSection title={t("settings.language.title")}>
       {items.map((item) => {
         const selected = language === item.code;
         return (

@@ -13,7 +13,7 @@ import {
 } from "@nuage/ui";
 import { useState } from "react";
 import { uploadContent } from "@/lib/api";
-import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { useT } from "@/lib/i18n/useT";
 import { type Channel, type Content, UPLOAD_ACCEPT_ATTR } from "@/lib/types";
 
 const FALLBACK_CHANNELS: Pick<Channel, "id" | "name">[] = [
@@ -37,7 +37,7 @@ export default function UploadModal({ channels, onClose, onUploaded }: Props) {
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const { t } = useLanguage();
+  const t = useT();
 
   const canUpload = file != null && title.trim() !== "" && !uploading;
 
@@ -62,7 +62,7 @@ export default function UploadModal({ channels, onClose, onUploaded }: Props) {
       );
       onUploaded(res.content);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("uploadModal.uploadFailed"));
+      setError(e instanceof Error ? e.message : t("error.upload.failed"));
     } finally {
       setUploading(false);
     }
@@ -78,7 +78,7 @@ export default function UploadModal({ channels, onClose, onUploaded }: Props) {
       footer={
         <>
           <Button variant="secondary" disabled={uploading} onClick={onClose}>
-            {t("uploadModal.btnCancel")}
+            {t("common.cancel")}
           </Button>
           <Button
             variant="primary"
@@ -86,14 +86,14 @@ export default function UploadModal({ channels, onClose, onUploaded }: Props) {
             loading={uploading}
             onClick={handleUpload}
           >
-            {uploading ? t("uploadModal.uploading") : t("uploadModal.btnUpload")}
+            {uploading ? t("uploadModal.uploadingLabel") : t("uploadModal.uploadLabel")}
           </Button>
         </>
       }
     >
       <Stack gap="lg">
         <SelectField
-          label={t("uploadModal.fieldChannel")}
+          label={t("uploadModal.channelLabel")}
           value={channelId}
           disabled={uploading}
           onChange={(e) => setChannelId(e.target.value)}
@@ -104,10 +104,10 @@ export default function UploadModal({ channels, onClose, onUploaded }: Props) {
         />
 
         <FileField
-          label={t("uploadModal.fieldFile")}
+          label={t("uploadModal.fileLabel")}
           accept={UPLOAD_ACCEPT_ATTR}
           disabled={uploading}
-          hint={t("uploadModal.fileHint")}
+          hint={t("uploadModal.fileNote")}
           onChange={(e) => {
             const selected = e.target.files?.[0] ?? null;
             setFile(selected);
@@ -118,14 +118,14 @@ export default function UploadModal({ channels, onClose, onUploaded }: Props) {
         />
 
         <TextField
-          label={t("uploadModal.fieldTitle")}
+          label={t("uploadModal.titleLabel")}
           value={title}
           disabled={uploading}
           onChange={(e) => setTitle(e.target.value)}
         />
 
         <TextArea
-          label={t("uploadModal.fieldDescription")}
+          label={t("uploadModal.descriptionLabel")}
           value={description}
           disabled={uploading}
           rows={3}
@@ -134,7 +134,7 @@ export default function UploadModal({ channels, onClose, onUploaded }: Props) {
         />
 
         <TextField
-          label={t("uploadModal.fieldTags")}
+          label={t("uploadModal.tagsLabel")}
           value={tags}
           disabled={uploading}
           placeholder="tag1, tag2, tag3"
@@ -142,7 +142,7 @@ export default function UploadModal({ channels, onClose, onUploaded }: Props) {
         />
 
         {uploading && (
-          <ProgressBar value={progress} label={`${t("uploadModal.uploading")} ${progress}%`} />
+          <ProgressBar value={progress} label={t("uploadModal.progressText", { progress })} />
         )}
 
         {error && <Alert tone="warn">{error}</Alert>}

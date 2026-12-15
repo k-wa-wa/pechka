@@ -10,7 +10,7 @@ import {
   Stack,
 } from "@nuage/ui";
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
-import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { useT } from "@/lib/i18n/useT";
 import type { ContentType, SearchResult } from "@/lib/types";
 
 const CONTENT_TYPE_LABEL: Record<ContentType, string> = {
@@ -31,7 +31,7 @@ export default function SearchPanel({ onSelectResult, inputRef }: SearchPanelPro
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const { t } = useLanguage();
+  const t = useT();
 
   const doSearch = useCallback(async (q: string) => {
     if (!q.trim()) {
@@ -78,7 +78,7 @@ export default function SearchPanel({ onSelectResult, inputRef }: SearchPanelPro
         clearLabel={t("ui.clear")}
       />
 
-      {loading && <LoadingState message={t("search.searching")} />}
+      {loading && <LoadingState message={t("search.searchingText")} />}
 
       {!loading && results.length > 0 && (
         <ListSection>
@@ -108,11 +108,7 @@ export default function SearchPanel({ onSelectResult, inputRef }: SearchPanelPro
       )}
 
       {query.trim() !== "" && !loading && results.length === 0 && (
-        <EmptyState>
-          {t("search.noResultsPrefix")}
-          {query}
-          {t("search.noResultsSuffix")}
-        </EmptyState>
+        <EmptyState>{t("search.results.empty", { query })}</EmptyState>
       )}
     </Stack>
   );

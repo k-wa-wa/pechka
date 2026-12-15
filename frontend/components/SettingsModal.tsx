@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Modal } from "@nuage/ui";
-import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { useT } from "@/lib/i18n/useT";
 import SettingsPanel from "./SettingsPanel";
 
 interface Props {
@@ -10,7 +10,7 @@ interface Props {
 }
 
 export default function SettingsModal({ isOpen, onClose }: Props) {
-  const { t } = useLanguage();
+  const t = useT();
 
   return (
     <Modal
@@ -21,7 +21,7 @@ export default function SettingsModal({ isOpen, onClose }: Props) {
       size="sm"
       footer={
         <Button variant="secondary" onClick={onClose}>
-          {t("settings.close")}
+          {t("ui.close")}
         </Button>
       }
     >

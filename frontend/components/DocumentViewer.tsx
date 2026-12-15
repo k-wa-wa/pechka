@@ -3,7 +3,7 @@
 import { Alert, Button, EmptyState, LoadingState } from "@nuage/ui";
 import type React from "react";
 import { useEffect, useState } from "react";
-import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { useT } from "@/lib/i18n/useT";
 import { resolveDocumentViewerKind } from "@/lib/types";
 
 interface Props {
@@ -90,7 +90,7 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
 }
 
 function CodeBlock({ lang, code }: { lang: string; code: string }) {
-  const { t } = useLanguage();
+  const t = useT();
   const [copied, setCopied] = useState(false);
 
   async function handleCopy() {
@@ -108,7 +108,7 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
       <div className="pechka-code-header">
         <span>{lang || "text"}</span>
         <Button size="sm" variant="secondary" onClick={handleCopy}>
-          {copied ? t("document.copied") : t("document.copyCode")}
+          {copied ? t("documentViewer.code.copiedLabel") : t("documentViewer.code.copyLabel")}
         </Button>
       </div>
       <pre className="pechka-code-pre">
@@ -377,7 +377,7 @@ export default function DocumentViewer({
   documentMimeType,
   initialMarkdown,
 }: Props) {
-  const { t } = useLanguage();
+  const t = useT();
   const viewerKind = resolveDocumentViewerKind(documentMimeType, documentKey);
   const resourceUrl =
     documentKey && !documentKey.includes("..") ? `/${documentKey.replace(/^\/+/, "")}` : null;
@@ -411,7 +411,7 @@ export default function DocumentViewer({
       })
       .catch(() => {
         if (!cancelled) {
-          setError(t("document.loadError"));
+          setError(t("error.document.loadFailed"));
           setLoading(false);
         }
       });
@@ -422,7 +422,7 @@ export default function DocumentViewer({
   }, [viewerKind, resourceUrl, initialMarkdown, t]);
 
   if (!resourceUrl && initialMarkdown == null) {
-    return <EmptyState>{t("document.notFound")}</EmptyState>;
+    return <EmptyState>{t("documentViewer.empty")}</EmptyState>;
   }
 
   return (
@@ -435,7 +435,7 @@ export default function DocumentViewer({
           className="pechka-doc-pdf"
         />
       ) : loading ? (
-        <LoadingState message={t("document.loading")} />
+        <LoadingState message={t("documentViewer.loadingText")} />
       ) : error ? (
         <div className="pechka-doc-markdown">
           <Alert tone="warn">{error}</Alert>

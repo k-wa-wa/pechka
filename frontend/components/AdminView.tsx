@@ -4,7 +4,7 @@ import { Alert, Chip, Container, Page, Pagination, Stack } from "@nuage/ui";
 import { useState } from "react";
 import AdminTable from "@/components/AdminTable";
 import { getAdminContents } from "@/lib/api";
-import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { useT } from "@/lib/i18n/useT";
 import type { AdminContentSort, Channel, Content } from "@/lib/types";
 
 interface Props {
@@ -28,7 +28,7 @@ export default function AdminView({
   hasPrev,
   channels,
 }: Props) {
-  const { t } = useLanguage();
+  const t = useT();
   const [items, setItems] = useState(contents);
   const [currentTotal, setCurrentTotal] = useState(total);
   const [currentSort, setCurrentSort] = useState<AdminContentSort>("updated_desc");
@@ -117,11 +117,7 @@ export default function AdminView({
       title={t("admin.title")}
       titleAs="h1"
       autoHideBars
-      end={
-        <Chip>
-          {currentTotal} {t("admin.itemsCount")}
-        </Chip>
-      }
+      end={<Chip>{t("common.itemsCount", { count: currentTotal })}</Chip>}
     >
       <Container maxWidth="lg">
         <Stack gap="md">
@@ -141,13 +137,13 @@ export default function AdminView({
             hasNext={currentHasNext}
             onPrev={handlePrev}
             onNext={handleNext}
-            prevLabel={t("admin.pagination.prev")}
-            nextLabel={t("admin.pagination.next")}
-            pageLabel={t("admin.pagination.pageLabel")}
+            prevLabel={t("ui.prevPage")}
+            nextLabel={t("ui.nextPage")}
+            pageLabel={t("ui.page")}
             disabled={loading}
           />
 
-          {error && <Alert tone="warn">{t("admin.pagination.loadError")}</Alert>}
+          {error && <Alert tone="warn">{t("error.admin.pageLoadFailed")}</Alert>}
         </Stack>
       </Container>
     </Page>

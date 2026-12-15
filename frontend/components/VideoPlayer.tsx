@@ -2,7 +2,7 @@
 
 import { Alert, EmptyState, Segmented, type SegmentOption, Stack } from "@nuage/ui";
 import { useEffect, useRef, useState } from "react";
-import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { useT } from "@/lib/i18n/useT";
 import type { MongoVariant } from "@/lib/types";
 
 interface Props {
@@ -27,7 +27,7 @@ export default function VideoPlayer({ variants, shortId, hasSubtitles }: Props) 
   const [selectedVariant, setSelectedVariant] = useState<string>("master");
   const [error, setError] = useState<string | null>(null);
   const [trackReloadKey, setTrackReloadKey] = useState(0);
-  const { t } = useLanguage();
+  const t = useT();
 
   const lastPlaybackState = useRef({ currentTime: 0, paused: false });
 
@@ -141,7 +141,7 @@ export default function VideoPlayer({ variants, shortId, hasSubtitles }: Props) 
   }, [currentVariant]);
 
   if (!masterVariant && variants.length === 0) {
-    return <EmptyState>{t("player.notFound")}</EmptyState>;
+    return <EmptyState>{t("player.video.empty")}</EmptyState>;
   }
 
   const qualityOptions: SegmentOption<string>[] = [
@@ -177,12 +177,12 @@ export default function VideoPlayer({ variants, shortId, hasSubtitles }: Props) 
 
       {qualityOptions.length > 0 && (
         <Stack direction="row" align="center" gap="sm" wrap>
-          <span className="pechka-mono-meta">{t("player.quality")}</span>
+          <span className="pechka-mono-meta">{t("player.video.qualityLabel")}</span>
           <Segmented
             options={qualityOptions}
             value={selectedVariant}
             onChange={handleVariantChange}
-            label={t("player.quality")}
+            label={t("player.video.qualityLabel")}
           />
         </Stack>
       )}
