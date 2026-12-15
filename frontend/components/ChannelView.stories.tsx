@@ -5,7 +5,6 @@ import ChannelView from "./ChannelView";
 const READY = CONTENTS.filter((c) => c.status === "ready");
 
 const meta: Meta<typeof ChannelView> = {
-  // nuage-i18n-ignore: Storybook のストーリー階層名（画面表示文言ではない）
   title: "Components/ChannelView",
   component: ChannelView,
   parameters: { layout: "fullscreen" },

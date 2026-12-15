@@ -22,7 +22,6 @@ const SORTED_ADMIN_CONTENTS = [...ADMIN_CONTENTS].sort((a, b) => {
 });
 
 const meta: Meta<typeof AdminView> = {
-  // nuage-i18n-ignore: Storybook のストーリー階層名（画面表示文言ではない）
   title: "Components/AdminView",
   component: AdminView,
   parameters: { layout: "fullscreen" },

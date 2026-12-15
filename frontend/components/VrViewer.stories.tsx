@@ -3,7 +3,6 @@ import { VARIANTS } from "@/mocks/fixtures";
 import VrViewer from "./VrViewer";
 
 const meta: Meta<typeof VrViewer> = {
-  // nuage-i18n-ignore: Storybook のストーリー階層名（画面表示文言ではない）
   title: "Components/VrViewer",
   component: VrViewer,
   parameters: { layout: "fullscreen" },

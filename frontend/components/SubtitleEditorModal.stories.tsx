@@ -4,7 +4,6 @@ import { ADMIN_CONTENTS } from "@/mocks/fixtures";
 import SubtitleEditorModal from "./SubtitleEditorModal";
 
 const meta: Meta<typeof SubtitleEditorModal> = {
-  // nuage-i18n-ignore: Storybook のストーリー階層名（画面表示文言ではない）
   title: "Components/SubtitleEditorModal",
   component: SubtitleEditorModal,
   parameters: { layout: "fullscreen" },

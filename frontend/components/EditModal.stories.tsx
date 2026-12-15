@@ -4,7 +4,6 @@ import { ADMIN_CONTENTS } from "@/mocks/fixtures";
 import EditModal from "./EditModal";
 
 const meta: Meta<typeof EditModal> = {
-  // nuage-i18n-ignore: Storybook のストーリー階層名（画面表示文言ではない）
   title: "Components/EditModal",
   component: EditModal,
   parameters: { layout: "fullscreen" },

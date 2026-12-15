@@ -4,7 +4,6 @@ import { ADMIN_CONTENTS } from "@/mocks/fixtures";
 import AdminTable from "./AdminTable";
 
 const meta: Meta<typeof AdminTable> = {
-  // nuage-i18n-ignore: Storybook のストーリー階層名（画面表示文言ではない）
   title: "Components/AdminTable",
   component: AdminTable,
   parameters: { layout: "padded" },

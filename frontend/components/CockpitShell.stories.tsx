@@ -6,7 +6,6 @@ import HomeView from "./HomeView";
 const READY = CONTENTS.filter((c) => c.status === "ready");
 
 const meta: Meta<typeof CockpitShell> = {
-  // nuage-i18n-ignore: Storybook のストーリー階層名（画面表示文言ではない）
   title: "Components/CockpitShell",
   component: CockpitShell,
   parameters: { layout: "fullscreen" },

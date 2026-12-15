@@ -5,7 +5,6 @@ import HomeView from "./HomeView";
 const READY = CONTENTS.filter((c) => c.status === "ready");
 
 const meta: Meta<typeof HomeView> = {
-  // nuage-i18n-ignore: Storybook のストーリー階層名（画面表示文言ではない）
   title: "Components/HomeView",
   component: HomeView,
   parameters: { layout: "fullscreen" },
