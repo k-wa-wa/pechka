@@ -3,7 +3,7 @@
 import { Card, Chip, Stack } from "@nuage/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { CONTENT_TYPE_LABEL_KEYS } from "@/components/HomeView";
+import { getContentTypeLabel } from "@/lib/i18n/contentLabels";
 import { useT } from "@/lib/i18n/useT";
 import { getPlaceholderUrl, getThumbnailUrl } from "@/lib/thumbnail";
 import type { MongoContent } from "@/lib/types";
@@ -69,11 +69,7 @@ export default function ContentCard({ content }: Props) {
         )}
 
         <span className="pechka-content-type-badge">
-          <Chip tone="accent">
-            {CONTENT_TYPE_LABEL_KEYS[content.content_type]
-              ? t(CONTENT_TYPE_LABEL_KEYS[content.content_type])
-              : content.content_type}
-          </Chip>
+          <Chip tone="accent">{getContentTypeLabel(t, content.content_type)}</Chip>
         </span>
       </div>
 

@@ -14,7 +14,7 @@ import {
 } from "@nuage/ui";
 import { useRouter } from "next/navigation";
 import ContentCard from "@/components/ContentCard";
-import { CONTENT_TYPES } from "@/components/HomeView";
+import { CONTENT_TYPES } from "@/lib/i18n/contentLabels";
 import { useT } from "@/lib/i18n/useT";
 import type { Channel, MongoContent } from "@/lib/types";
 

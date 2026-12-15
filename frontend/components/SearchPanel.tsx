@@ -10,7 +10,7 @@ import {
   Stack,
 } from "@nuage/ui";
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
-import { CONTENT_TYPE_LABEL_KEYS } from "@/components/HomeView";
+import { getContentTypeLabel } from "@/lib/i18n/contentLabels";
 import { useT } from "@/lib/i18n/useT";
 import type { SearchResult } from "@/lib/types";
 
@@ -81,13 +81,7 @@ export default function SearchPanel({ onSelectResult, inputRef }: SearchPanelPro
               key={r.short_id}
               href={`/contents/${r.short_id}`}
               onClick={onSelectResult}
-              start={
-                <Chip tone="accent">
-                  {CONTENT_TYPE_LABEL_KEYS[r.content_type]
-                    ? t(CONTENT_TYPE_LABEL_KEYS[r.content_type])
-                    : r.content_type}
-                </Chip>
-              }
+              start={<Chip tone="accent">{getContentTypeLabel(t, r.content_type)}</Chip>}
               title={r.title}
               subtitle={r.channel_name || r.channel_id}
               end={

@@ -1,10 +1,13 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/lib/i18n/LanguageContext";
 import { ADMIN_CONTENTS } from "@/mocks/fixtures";
 import EditModal from "./EditModal";
 
 describe("EditModal", () => {
+  afterEach(() => {
+    localStorage.clear();
+  });
   it("renders edit modal form with accessible dialog name", () => {
     render(
       <LanguageProvider>
@@ -63,5 +66,26 @@ describe("EditModal", () => {
     unmount();
     expect(document.activeElement).toBe(trigger);
     trigger.remove();
+  });
+
+  it("translates status option labels while preserving enum values", () => {
+    localStorage.setItem("pechka_lang", "ja");
+    render(
+      <LanguageProvider>
+        <EditModal content={ADMIN_CONTENTS[0]} onClose={vi.fn()} onSave={vi.fn()} />
+      </LanguageProvider>,
+    );
+
+    const statusSelect = screen.getByLabelText("ステータス") as HTMLSelectElement;
+    const optionEntries = Array.from(statusSelect.options).map((opt) => ({
+      value: opt.value,
+      label: opt.text,
+    }));
+    expect(optionEntries).toEqual([
+      { value: "pending", label: "待機中" },
+      { value: "processing", label: "処理中" },
+      { value: "ready", label: "準備完了" },
+      { value: "error", label: "エラー" },
+    ]);
   });
 });

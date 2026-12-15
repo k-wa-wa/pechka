@@ -30,6 +30,10 @@ export type MessageArgs = {
 	'common.tagsPlaceholder': {}
 	'contentDetail.durationText': { minutes: number; seconds: number }
 	'contentDetail.publishedText': { date: string }
+	'contentStatus.errorLabel': {}
+	'contentStatus.pendingLabel': {}
+	'contentStatus.processingLabel': {}
+	'contentStatus.readyLabel': {}
 	'contentType.documentLabel': {}
 	'contentType.galleryLabel': {}
 	'contentType.videoLabel': {}

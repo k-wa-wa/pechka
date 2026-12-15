@@ -19,11 +19,11 @@ import {
 import { Archive, ArchiveRestore, Captions, Pencil, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { archiveContent, getAdminContents, unarchiveContent } from "@/lib/api";
+import { getContentStatusLabel, getContentTypeLabel } from "@/lib/i18n/contentLabels";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { useT } from "@/lib/i18n/useT";
 import type { AdminContentSort, Channel, Content, ContentStatus } from "@/lib/types";
 import EditModal from "./EditModal";
-import { CONTENT_TYPE_LABEL_KEYS } from "./HomeView";
 import SubtitleEditorModal from "./SubtitleEditorModal";
 import UploadModal from "./UploadModal";
 
@@ -44,13 +44,6 @@ const STATUS_TONE: Record<ContentStatus, Tone> = {
   processing: "accent",
   ready: "success",
   error: "warn",
-};
-
-const STATUS_LABEL: Record<ContentStatus, string> = {
-  pending: "Pending",
-  processing: "Processing",
-  ready: "Ready",
-  error: "Error",
 };
 
 export default function AdminTable({
@@ -261,15 +254,13 @@ export default function AdminTable({
               </TableCell>
 
               <TableCell className="pechka-table-nowrap pechka-table-muted">
-                {CONTENT_TYPE_LABEL_KEYS[content.content_type]
-                  ? t(CONTENT_TYPE_LABEL_KEYS[content.content_type])
-                  : content.content_type}
+                {getContentTypeLabel(t, content.content_type)}
               </TableCell>
 
               <TableCell className="pechka-table-nowrap">
                 <Stack direction="row" gap="xs" align="center">
                   <Chip tone={STATUS_TONE[content.status] ?? "neutral"}>
-                    {STATUS_LABEL[content.status] ?? content.status}
+                    {getContentStatusLabel(t, content.status)}
                   </Chip>
                   {content.archived_at && (
                     <Chip tone="neutral">{t("admin.table.archivedLabel")}</Chip>

@@ -2,6 +2,7 @@
 
 import { Alert, Button, Modal, SelectField, Stack, TextArea, TextField } from "@nuage/ui";
 import { useState } from "react";
+import { getContentStatusLabel } from "@/lib/i18n/contentLabels";
 import { useT } from "@/lib/i18n/useT";
 import type { Channel, Content, ContentStatus, UpdateContentRequest } from "@/lib/types";
 
@@ -118,7 +119,10 @@ export default function EditModal({ content, channels, onClose, onSave }: Props)
           value={status}
           disabled={saving}
           onChange={(e) => setStatus(e.target.value as ContentStatus)}
-          options={STATUS_OPTIONS.map((s) => ({ value: s, label: s }))}
+          options={STATUS_OPTIONS.map((s) => ({
+            value: s,
+            label: getContentStatusLabel(t, s),
+          }))}
         />
 
         {error && <Alert tone="warn">{error}</Alert>}

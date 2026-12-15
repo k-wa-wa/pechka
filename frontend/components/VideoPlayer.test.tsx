@@ -38,6 +38,13 @@ describe("VideoPlayer", () => {
               resolution: null,
               codecs: null,
             },
+            {
+              variant_type: "1080p",
+              hls_key: "hls/1080p.m3u8",
+              bandwidth: null,
+              resolution: "1920x1080",
+              codecs: null,
+            },
           ]}
           shortId="s1"
           hasSubtitles={true}
@@ -47,6 +54,7 @@ describe("VideoPlayer", () => {
 
     expect(screen.getByRole("tab", { name: "自動" })).toBeDefined();
     expect(screen.getByRole("tab", { name: "音声のみ" })).toBeDefined();
+    expect(screen.getByRole("tab", { name: "1080p" })).toBeDefined();
     const track = container.querySelector("track");
     expect(track?.getAttribute("label")).toBe("日本語");
   });

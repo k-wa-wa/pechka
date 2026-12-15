@@ -17,6 +17,7 @@ function renderWithProviders(ui: ReactNode) {
 
 describe("AdminTable", () => {
   afterEach(() => {
+    localStorage.clear();
     vi.restoreAllMocks();
     vi.useRealTimers();
   });
@@ -469,5 +470,29 @@ describe("AdminTable", () => {
     fireEvent.keyDown(subtitlesBtn, { key: "Enter" });
     fireEvent.keyDown(archiveBtn, { key: " " });
     expect(screen.queryByRole("dialog", { name: "Edit Content" })).toBeNull();
+  });
+
+  it("translates content type and status labels when Japanese is selected", () => {
+    localStorage.setItem("pechka_lang", "ja");
+    const items = [
+      {
+        ...ADMIN_CONTENTS[0],
+        id: "ja-1",
+        content_type: "video" as const,
+        status: "ready" as const,
+      },
+      {
+        ...ADMIN_CONTENTS[0],
+        id: "ja-2",
+        content_type: "document" as const,
+        status: "processing" as const,
+      },
+    ];
+    renderWithProviders(<AdminTable initialContents={items} channels={CHANNELS} />);
+
+    expect(screen.getByText("動画")).toBeDefined();
+    expect(screen.getByText("準備完了")).toBeDefined();
+    expect(screen.getByText("ドキュメント")).toBeDefined();
+    expect(screen.getByText("処理中")).toBeDefined();
   });
 });
