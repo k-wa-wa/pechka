@@ -196,12 +196,12 @@ export default function SubtitleEditorModal({ content, onClose }: Props) {
                   </div>
                   <Stack direction="row" gap="xs">
                     <IconButton
-                      label={t("subtitleEditor.cue.insertAfterLabel")}
+                      label={t("subtitleEditor.cue.insertAfterAriaLabel")}
                       icon={<Plus size={14} aria-hidden="true" />}
                       onClick={() => handleInsertAfter(cue)}
                     />
                     <IconButton
-                      label={t("subtitleEditor.cue.deleteLabel")}
+                      label={t("subtitleEditor.cue.deleteAriaLabel")}
                       icon={<Trash2 size={14} aria-hidden="true" />}
                       onClick={() => handleDelete(cue)}
                     />

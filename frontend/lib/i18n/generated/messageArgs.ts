@@ -17,8 +17,8 @@ export type MessageArgs = {
 	'admin.table.colTitle': {}
 	'admin.table.colTypeTitle': {}
 	'admin.table.colUpdatedAtTitle': {}
-	'admin.table.editLabel': {}
-	'admin.table.subtitlesLabel': {}
+	'admin.table.editAriaLabel': {}
+	'admin.table.subtitlesAriaLabel': {}
 	'admin.table.unarchiveConfirmText': {}
 	'admin.table.unarchiveLabel': {}
 	'admin.table.uploadLabel': {}
@@ -70,8 +70,8 @@ export type MessageArgs = {
 	'search.title': {}
 	'settings.language.title': {}
 	'settings.title': {}
-	'subtitleEditor.cue.deleteLabel': {}
-	'subtitleEditor.cue.insertAfterLabel': {}
+	'subtitleEditor.cue.deleteAriaLabel': {}
+	'subtitleEditor.cue.insertAfterAriaLabel': {}
 	'subtitleEditor.cue.originalText': { text: string }
 	'subtitleEditor.empty': {}
 	'subtitleEditor.flaggedCountText': { count: number }

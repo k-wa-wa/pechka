@@ -315,7 +315,7 @@ export default function AdminTable({
                 <Stack direction="row" gap="xs">
                   <IconButton
                     size="sm"
-                    label={t("admin.table.editLabel")}
+                    label={t("admin.table.editAriaLabel")}
                     icon={<Pencil size={15} aria-hidden="true" />}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -325,7 +325,7 @@ export default function AdminTable({
                   />
                   <IconButton
                     size="sm"
-                    label={t("admin.table.subtitlesLabel")}
+                    label={t("admin.table.subtitlesAriaLabel")}
                     icon={<Captions size={15} aria-hidden="true" />}
                     onClick={(e) => {
                       e.stopPropagation();
