@@ -14,8 +14,8 @@ import {
 } from "@nuage/ui";
 import { useRouter } from "next/navigation";
 import ContentCard from "@/components/ContentCard";
-import { CONTENT_TYPES } from "@/components/HomeView";
-import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { CONTENT_TYPES } from "@/lib/i18n/contentLabels";
+import { useT } from "@/lib/i18n/useT";
 import type { Channel, MongoContent } from "@/lib/types";
 
 interface Props {
@@ -26,11 +26,11 @@ interface Props {
 
 export default function ChannelView({ channel, contents, currentType }: Props) {
   const router = useRouter();
-  const { t } = useLanguage();
+  const t = useT();
 
   const options: SegmentOption<string>[] = CONTENT_TYPES.map((opt) => ({
     value: opt.value,
-    label: opt.labelKey ? t(opt.labelKey) : (opt.label ?? ""),
+    label: t(opt.labelKey),
   }));
 
   function handleTypeChange(value: string) {
@@ -45,17 +45,13 @@ export default function ChannelView({ channel, contents, currentType }: Props) {
       subtitle={channel.id}
       autoHideBars
       start={<BackButton fallbackHref="/" label={t("ui.back")} />}
-      end={
-        <Chip tone="accent">
-          {contents.length} {t("common.itemsCount")}
-        </Chip>
-      }
+      end={<Chip tone="accent">{t("common.itemsCount", { count: contents.length })}</Chip>}
       headerExtra={
         <Segmented
           options={options}
           value={currentType}
           onChange={handleTypeChange}
-          label={t("filter.contentType")}
+          label={t("home.filter.ariaLabel")}
         />
       }
     >
@@ -68,7 +64,7 @@ export default function ChannelView({ channel, contents, currentType }: Props) {
           ) : null}
 
           {contents.length === 0 ? (
-            <EmptyState>{t("home.noContents")}</EmptyState>
+            <EmptyState>{t("common.noContents")}</EmptyState>
           ) : (
             <Grid minColWidth={260} gap="md">
               {contents.map((content) => (

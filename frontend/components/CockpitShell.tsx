@@ -22,6 +22,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { getChannels } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { useT } from "@/lib/i18n/useT";
 import { useNavigationHistory } from "@/lib/navigationHistory";
 import type { Channel } from "@/lib/types";
 import SearchModal from "./SearchModal";
@@ -105,7 +106,7 @@ function CockpitShellInner({ children, initialChannels }: CockpitShellProps) {
   const pathname = usePathname() ?? "/";
   const router = useRouter();
   const isWide = useIsWide();
-  const { t } = useLanguage();
+  const t = useT();
   const { resetBars } = useScrollChrome();
 
   const [channels, setChannels] = useState<Channel[]>(initialChannels ?? []);
@@ -189,32 +190,32 @@ function CockpitShellInner({ children, initialChannels }: CockpitShellProps) {
           href="/"
           selected={pathname === "/"}
           start={<Home size={16} aria-hidden="true" />}
-          title={t("nav.home")}
+          title={t("nav.homeLabel")}
         />
         <ListItem
           href="/admin"
           selected={pathname === "/admin"}
           start={<SlidersHorizontal size={16} aria-hidden="true" />}
-          title={t("nav.admin")}
+          title={t("nav.adminLabel")}
         />
         <ListItem
           onClick={() => setSearchOpen(true)}
-          htmlTitle={t("nav.searchHint")}
+          htmlTitle={t("nav.searchAriaLabel")}
           start={<Search size={16} aria-hidden="true" />}
-          title={t("nav.search")}
+          title={t("nav.searchLabel")}
           end={<kbd className="nui-kbd">⌘K</kbd>}
         />
         <ListItem
           onClick={() => setSettingsOpen(true)}
-          htmlTitle={t("nav.settings")}
+          htmlTitle={t("nav.settingsLabel")}
           start={<Settings size={16} aria-hidden="true" />}
-          title={t("nav.settings")}
+          title={t("nav.settingsLabel")}
         />
       </ListSection>
 
-      <ListSection title={t("channel.label")} loading={loadingChannels}>
+      <ListSection title={t("nav.channels.title")} loading={loadingChannels}>
         {!loadingChannels && channels.length === 0 ? (
-          <ListItem title={t("channel.empty")} disabled />
+          <ListItem title={t("nav.channels.empty")} disabled />
         ) : (
           channels.map((ch) => {
             const href = `/channels/${ch.id}`;
@@ -238,7 +239,7 @@ function CockpitShellInner({ children, initialChannels }: CockpitShellProps) {
   const tabItems: TabBarItem[] = [
     {
       key: "home",
-      label: t("nav.home"),
+      label: t("nav.homeLabel"),
       icon: <Home size={20} aria-hidden="true" />,
       active: mobileTab === null && pathname === "/",
       onSelect: () => {
@@ -251,14 +252,14 @@ function CockpitShellInner({ children, initialChannels }: CockpitShellProps) {
     },
     {
       key: "search",
-      label: t("nav.search"),
+      label: t("nav.searchLabel"),
       icon: <Search size={20} aria-hidden="true" />,
       active: mobileTab === "search",
       onSelect: () => setMobileTab("search"),
     },
     {
       key: "admin",
-      label: t("nav.admin"),
+      label: t("nav.adminLabel"),
       icon: <SlidersHorizontal size={20} aria-hidden="true" />,
       active: mobileTab === null && pathname === "/admin",
       onSelect: () => {
@@ -271,7 +272,7 @@ function CockpitShellInner({ children, initialChannels }: CockpitShellProps) {
     },
     {
       key: "settings",
-      label: t("nav.settings"),
+      label: t("nav.settingsLabel"),
       icon: <Settings size={20} aria-hidden="true" />,
       active: mobileTab === "settings",
       onSelect: () => setMobileTab("settings"),
@@ -284,7 +285,7 @@ function CockpitShellInner({ children, initialChannels }: CockpitShellProps) {
 
       {!isWide && mobileTab === "search" && (
         <div className="pechka-cockpit-mobile-overlay">
-          <Page title={t("nav.search")} autoHideBars>
+          <Page title={t("search.title")} autoHideBars>
             <Container maxWidth="md">
               <SearchPanel />
             </Container>

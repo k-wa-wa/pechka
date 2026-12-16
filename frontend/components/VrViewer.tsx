@@ -2,7 +2,7 @@
 
 import { EmptyState } from "@nuage/ui";
 import { useEffect, useRef } from "react";
-import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { useT } from "@/lib/i18n/useT";
 import type { MongoVariant } from "@/lib/types";
 
 interface Props {
@@ -10,7 +10,7 @@ interface Props {
 }
 
 export default function VrViewer({ variants }: Props) {
-  const { t } = useLanguage();
+  const t = useT();
   const containerRef = useRef<HTMLDivElement>(null);
   const initializedRef = useRef(false);
 
@@ -78,7 +78,7 @@ export default function VrViewer({ variants }: Props) {
   }, [masterVariant]);
 
   if (!masterVariant) {
-    return <EmptyState>{t("vr.notFound")}</EmptyState>;
+    return <EmptyState>{t("player.vr.empty")}</EmptyState>;
   }
 
   return <div ref={containerRef} className="pechka-vr-stage" />;

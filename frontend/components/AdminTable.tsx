@@ -19,7 +19,9 @@ import {
 import { Archive, ArchiveRestore, Captions, Pencil, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { archiveContent, getAdminContents, unarchiveContent } from "@/lib/api";
+import { getContentStatusLabel, getContentTypeLabel } from "@/lib/i18n/contentLabels";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { useT } from "@/lib/i18n/useT";
 import type { AdminContentSort, Channel, Content, ContentStatus } from "@/lib/types";
 import EditModal from "./EditModal";
 import SubtitleEditorModal from "./SubtitleEditorModal";
@@ -44,20 +46,6 @@ const STATUS_TONE: Record<ContentStatus, Tone> = {
   error: "warn",
 };
 
-const STATUS_LABEL: Record<ContentStatus, string> = {
-  pending: "Pending",
-  processing: "Processing",
-  ready: "Ready",
-  error: "Error",
-};
-
-const CONTENT_TYPE_LABEL: Record<string, string> = {
-  video: "Video",
-  image_gallery: "Gallery",
-  vr360: "VR360",
-  document: "Document",
-};
-
 export default function AdminTable({
   initialContents,
   channels,
@@ -72,7 +60,8 @@ export default function AdminTable({
   const [confirmTarget, setConfirmTarget] = useState<Content | null>(null);
   const [archivingId, setArchivingId] = useState<string | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
-  const { t, language } = useLanguage();
+  const { language } = useLanguage();
+  const t = useT();
   const toast = useToast();
   // 編集・アーカイブ成功直後の行が、CQRS 同期前の並び替え/ページ応答やポーリング応答で古い値に巻き戻るのを防ぐため
   // 保存済み行を保持し、応答側の updated_at が保存値より新しい（ポーリングでは同等以上）ときにのみ反映する。
@@ -179,28 +168,28 @@ export default function AdminTable({
       setContents((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
       setConfirmTarget(null);
     } catch (e) {
-      toast(e instanceof Error ? e.message : t("admin.table.archiveError"), "warn");
+      toast(e instanceof Error ? e.message : t("error.admin.archiveFailed"), "warn");
     } finally {
       setArchivingId(null);
     }
   }
 
   const sortOptions = [
-    { value: "updated_desc", label: t("admin.sort.updatedDesc") },
-    { value: "updated_asc", label: t("admin.sort.updatedAsc") },
-    { value: "created_desc", label: t("admin.sort.createdDesc") },
-    { value: "created_asc", label: t("admin.sort.createdAsc") },
-    { value: "title_asc", label: t("admin.sort.titleAsc") },
-    { value: "title_desc", label: t("admin.sort.titleDesc") },
+    { value: "updated_desc", label: t("admin.sort.updatedDescLabel") },
+    { value: "updated_asc", label: t("admin.sort.updatedAscLabel") },
+    { value: "created_desc", label: t("admin.sort.createdDescLabel") },
+    { value: "created_asc", label: t("admin.sort.createdAscLabel") },
+    { value: "title_asc", label: t("admin.sort.titleAscLabel") },
+    { value: "title_desc", label: t("admin.sort.titleDescLabel") },
   ];
 
   const tableHeaders = [
     t("admin.table.colTitle"),
-    t("admin.table.colChannel"),
-    t("admin.table.colType"),
-    t("admin.table.colStatus"),
-    t("admin.table.colTags"),
-    t("admin.table.colUpdatedAt"),
+    t("admin.table.colChannelTitle"),
+    t("admin.table.colTypeTitle"),
+    t("admin.table.colStatusTitle"),
+    t("admin.table.colTagsTitle"),
+    t("admin.table.colUpdatedAtTitle"),
     "",
   ];
 
@@ -233,7 +222,7 @@ export default function AdminTable({
           icon={<Upload size={14} aria-hidden="true" />}
           onClick={() => setUploadOpen(true)}
         >
-          {t("admin.table.btnUpload")}
+          {t("admin.table.uploadLabel")}
         </Button>
       </Stack>
 
@@ -249,7 +238,7 @@ export default function AdminTable({
           {contents.length === 0 && (
             <TableRow>
               <TableCell colSpan={7} className="pechka-table-empty">
-                {t("admin.table.noContents")}
+                {t("common.noContents")}
               </TableCell>
             </TableRow>
           )}
@@ -260,20 +249,21 @@ export default function AdminTable({
               </TableCell>
 
               <TableCell className="pechka-table-nowrap">
+                {/* nuage-i18n-ignore: デフォルトチャンネルの識別子（翻訳対象の文言ではない） */}
                 <Chip>{content.channel_id ?? "bluray"}</Chip>
               </TableCell>
 
               <TableCell className="pechka-table-nowrap pechka-table-muted">
-                {CONTENT_TYPE_LABEL[content.content_type] ?? content.content_type}
+                {getContentTypeLabel(t, content.content_type)}
               </TableCell>
 
               <TableCell className="pechka-table-nowrap">
                 <Stack direction="row" gap="xs" align="center">
                   <Chip tone={STATUS_TONE[content.status] ?? "neutral"}>
-                    {STATUS_LABEL[content.status] ?? content.status}
+                    {getContentStatusLabel(t, content.status)}
                   </Chip>
                   {content.archived_at && (
-                    <Chip tone="neutral">{t("admin.table.badgeArchived")}</Chip>
+                    <Chip tone="neutral">{t("admin.table.archivedLabel")}</Chip>
                   )}
                 </Stack>
               </TableCell>
@@ -313,7 +303,7 @@ export default function AdminTable({
                 <Stack direction="row" gap="xs">
                   <IconButton
                     size="sm"
-                    label={t("admin.table.btnEdit")}
+                    label={t("admin.table.editAriaLabel")}
                     icon={<Pencil size={15} aria-hidden="true" />}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -323,7 +313,7 @@ export default function AdminTable({
                   />
                   <IconButton
                     size="sm"
-                    label={t("admin.table.btnSubtitles")}
+                    label={t("admin.table.subtitlesAriaLabel")}
                     icon={<Captions size={15} aria-hidden="true" />}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -336,8 +326,8 @@ export default function AdminTable({
                     variant={content.archived_at ? "ghost" : "danger"}
                     label={
                       content.archived_at
-                        ? t("admin.table.btnUnarchive")
-                        : t("admin.table.btnArchive")
+                        ? t("admin.table.unarchiveLabel")
+                        : t("admin.table.archiveLabel")
                     }
                     icon={
                       content.archived_at ? (
@@ -387,7 +377,7 @@ export default function AdminTable({
         onClose={() => setConfirmTarget(null)}
         closeDisabled={archivingId !== null}
         size="sm"
-        title={isConfirmArchiving ? t("admin.table.btnArchive") : t("admin.table.btnUnarchive")}
+        title={isConfirmArchiving ? t("admin.table.archiveLabel") : t("admin.table.unarchiveLabel")}
         closeLabel={t("ui.close")}
         footer={
           <>
@@ -396,20 +386,22 @@ export default function AdminTable({
               disabled={archivingId !== null}
               onClick={() => setConfirmTarget(null)}
             >
-              {t("editModal.btnCancel")}
+              {t("common.cancel")}
             </Button>
             <Button
               variant={isConfirmArchiving ? "danger" : "primary"}
               loading={archivingId !== null}
               onClick={handleConfirmArchive}
             >
-              {isConfirmArchiving ? t("admin.table.btnArchive") : t("admin.table.btnUnarchive")}
+              {isConfirmArchiving ? t("admin.table.archiveLabel") : t("admin.table.unarchiveLabel")}
             </Button>
           </>
         }
       >
         <p className="pechka-description">
-          {isConfirmArchiving ? t("admin.table.confirmArchive") : t("admin.table.confirmUnarchive")}
+          {isConfirmArchiving
+            ? t("admin.table.archiveConfirmText")
+            : t("admin.table.unarchiveConfirmText")}
         </p>
       </Modal>
     </Stack>

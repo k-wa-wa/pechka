@@ -6,6 +6,7 @@ import Link from "next/link";
 import ContentPlayer from "@/components/ContentPlayer";
 import DocumentViewer from "@/components/DocumentViewer";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { useT } from "@/lib/i18n/useT";
 import type { MongoContent, MongoVariant } from "@/lib/types";
 
 interface Props {
@@ -14,7 +15,8 @@ interface Props {
 }
 
 export default function ContentDetailView({ content, variants }: Props) {
-  const { t, language } = useLanguage();
+  const { language } = useLanguage();
+  const t = useT();
   const isVr = content.content_type === "vr360";
   const isDocument = content.content_type === "document";
   const fallbackHref = content.channel_id ? `/channels/${content.channel_id}` : "/";
@@ -46,19 +48,20 @@ export default function ContentDetailView({ content, variants }: Props) {
                 )}
                 {!isDocument && content.duration_seconds != null && (
                   <span className="pechka-mono-meta">
-                    {Math.floor(content.duration_seconds / 60)}
-                    {t("content.minutes")}
-                    {content.duration_seconds % 60}
-                    {t("content.seconds")}
+                    {t("contentDetail.durationText", {
+                      minutes: Math.floor(content.duration_seconds / 60),
+                      seconds: content.duration_seconds % 60,
+                    })}
                   </span>
                 )}
                 {content.published_at && (
                   <span className="pechka-mono-meta">
-                    {new Date(content.published_at).toLocaleDateString(
-                      language === "ja" ? "ja-JP" : "en-US",
-                      { timeZone: "Asia/Tokyo" },
-                    )}{" "}
-                    {t("content.published")}
+                    {t("contentDetail.publishedText", {
+                      date: new Date(content.published_at).toLocaleDateString(
+                        language === "ja" ? "ja-JP" : "en-US",
+                        { timeZone: "Asia/Tokyo" },
+                      ),
+                    })}
                   </span>
                 )}
               </Stack>

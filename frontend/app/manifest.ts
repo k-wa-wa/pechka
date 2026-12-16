@@ -1,10 +1,12 @@
 import type { MetadataRoute } from "next";
+import { getServerT } from "@/lib/i18n/catalogs";
 
 export default function manifest(): MetadataRoute.Manifest {
+  const t = getServerT();
   return {
     name: "pechka",
     short_name: "pechka",
-    description: "Media streaming platform",
+    description: t("metadata.description"),
     start_url: "/",
     display: "standalone",
     background_color: "#191816",

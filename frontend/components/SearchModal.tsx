@@ -2,7 +2,7 @@
 
 import { Modal } from "@nuage/ui";
 import { useRef } from "react";
-import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { useT } from "@/lib/i18n/useT";
 import SearchPanel from "./SearchPanel";
 
 interface Props {
@@ -12,13 +12,13 @@ interface Props {
 
 export default function SearchModal({ isOpen, onClose }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const { t } = useLanguage();
+  const t = useT();
 
   return (
     <Modal
       open={isOpen}
       onClose={onClose}
-      title={t("nav.search")}
+      title={t("search.title")}
       closeLabel={t("ui.close")}
       elevated
       initialFocusRef={inputRef}

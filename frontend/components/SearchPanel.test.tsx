@@ -8,6 +8,7 @@ describe("SearchPanel", () => {
 
   afterEach(() => {
     global.fetch = originalFetch;
+    localStorage.clear();
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -88,5 +89,41 @@ describe("SearchPanel", () => {
     });
 
     expect(screen.getByText('No contents matching "nonexistent"')).toBeDefined();
+  });
+
+  it("translates content type badge in search results when Japanese is selected", async () => {
+    localStorage.setItem("pechka_lang", "ja");
+    vi.useFakeTimers();
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => [
+        {
+          short_id: "doc001",
+          title: "Architecture Guide",
+          description: "",
+          content_type: "document",
+          channel_id: "tech-feed",
+          channel_name: "Tech Feed",
+          tags: [],
+          status: "ready",
+        },
+      ],
+    }) as typeof fetch;
+
+    render(
+      <LanguageProvider>
+        <SearchPanel onSelectResult={vi.fn()} />
+      </LanguageProvider>,
+    );
+
+    const input = screen.getByPlaceholderText("コンテンツを検索...");
+    fireEvent.change(input, { target: { value: "Guide" } });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+      await Promise.resolve();
+    });
+
+    expect(screen.getByText("ドキュメント")).toBeDefined();
   });
 });

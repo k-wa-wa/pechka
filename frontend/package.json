@@ -21,19 +21,22 @@
     "test:mutation:full": "stryker run",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
+    "i18n:types": "nuage-i18n-types",
+    "i18n:verify": "nuage-i18n-verify",
     "check:stories": "node scripts/check-stories.mjs",
     "check:tests": "node scripts/check-tests.mjs",
     "check:nuage-ui": "node scripts/check-nuage-ui.mjs",
-    "check": "npm run typecheck && npm run lint && npm run check:stories && npm run check:tests && npm run check:nuage-ui && npm run test"
+    "check": "npm run i18n:verify && npm run typecheck && npm run lint && npm run check:stories && npm run check:tests && npm run check:nuage-ui && npm run test"
   },
   "dependencies": {
-    "@nuage/ui": "https://github.com/k-wa-wa/nuage-ui/releases/download/v0.1.2/nuage-ui-0.1.2.tgz",
+    "@nuage/ui": "https://github.com/k-wa-wa/nuage-ui/releases/download/v0.3.1/nuage-ui-0.3.1.tgz",
     "aframe": "^1.7.1",
     "hls.js": "^1.6.16",
     "lucide-react": "^1.87.0",
     "next": "16.4.5",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "react-intl": "^12.2.3"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.2",

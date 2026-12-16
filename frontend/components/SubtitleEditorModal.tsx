@@ -21,7 +21,7 @@ import {
   updateSubtitleCue,
   updateSubtitleTrackStatus,
 } from "@/lib/api";
-import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { useT } from "@/lib/i18n/useT";
 import type { Content, SubtitleCue, SubtitleTrack } from "@/lib/types";
 
 interface Props {
@@ -37,7 +37,7 @@ function formatMs(ms: number): string {
 }
 
 export default function SubtitleEditorModal({ content, onClose }: Props) {
-  const { t } = useLanguage();
+  const t = useT();
   const [tracks, setTracks] = useState<SubtitleTrack[]>([]);
   const [selectedTrack, setSelectedTrack] = useState<SubtitleTrack | null>(null);
   const [cues, setCues] = useState<SubtitleCue[]>([]);
@@ -125,13 +125,13 @@ export default function SubtitleEditorModal({ content, onClose }: Props) {
       open
       onClose={onClose}
       size="lg"
-      title={`${t("subtitle.titlePrefix")} — ${content.title}`}
+      title={t("subtitleEditor.title", { title: content.title })}
       closeLabel={t("ui.close")}
     >
       <Stack gap="md">
-        {loading && <LoadingState message={t("subtitle.loading")} />}
+        {loading && <LoadingState message={t("common.loadingText")} />}
 
-        {!loading && tracks.length === 0 && <EmptyState>{t("subtitle.empty")}</EmptyState>}
+        {!loading && tracks.length === 0 && <EmptyState>{t("subtitleEditor.empty")}</EmptyState>}
 
         {!loading && tracks.length > 0 && selectedTrack && (
           <>
@@ -139,18 +139,19 @@ export default function SubtitleEditorModal({ content, onClose }: Props) {
               <Stack direction="row" align="center" gap="sm" wrap>
                 <Chip tone={selectedTrack.status === "published" ? "success" : "neutral"}>
                   {selectedTrack.status === "published"
-                    ? t("subtitle.statusPublished")
-                    : t("subtitle.statusDraft")}
+                    ? t("subtitleEditor.status.publishedText")
+                    : t("subtitleEditor.status.draftText")}
                 </Chip>
                 <span className="pechka-mono-meta">
-                  {selectedTrack.language} / {selectedTrack.model} / {cues.length}
-                  {t("subtitle.linesUnit")}
+                  {t("subtitleEditor.trackMetaText", {
+                    language: selectedTrack.language,
+                    model: selectedTrack.model,
+                    count: cues.length,
+                  })}
                 </span>
                 {flaggedCount > 0 && (
                   <Chip tone="blocked">
-                    {t("subtitle.flaggedPrefix")}
-                    {flaggedCount}
-                    {t("subtitle.flaggedSuffix")}
+                    {t("subtitleEditor.flaggedCountText", { count: flaggedCount })}
                   </Chip>
                 )}
               </Stack>
@@ -160,8 +161,8 @@ export default function SubtitleEditorModal({ content, onClose }: Props) {
                 onClick={handleTogglePublish}
               >
                 {selectedTrack.status === "published"
-                  ? t("subtitle.unpublish")
-                  : t("subtitle.publish")}
+                  ? t("subtitleEditor.unpublishLabel")
+                  : t("subtitleEditor.publishLabel")}
               </Button>
             </Stack>
 
@@ -176,7 +177,7 @@ export default function SubtitleEditorModal({ content, onClose }: Props) {
                     className="pechka-cue-time"
                     title={
                       cue.text !== cue.original_text
-                        ? `${t("subtitle.originalPrefix")}${cue.original_text}`
+                        ? t("subtitleEditor.cue.originalText", { text: cue.original_text })
                         : undefined
                     }
                   >
@@ -195,12 +196,12 @@ export default function SubtitleEditorModal({ content, onClose }: Props) {
                   </div>
                   <Stack direction="row" gap="xs">
                     <IconButton
-                      label={t("subtitle.insertAfter")}
+                      label={t("subtitleEditor.cue.insertAfterAriaLabel")}
                       icon={<Plus size={14} aria-hidden="true" />}
                       onClick={() => handleInsertAfter(cue)}
                     />
                     <IconButton
-                      label={t("subtitle.delete")}
+                      label={t("subtitleEditor.cue.deleteAriaLabel")}
                       icon={<Trash2 size={14} aria-hidden="true" />}
                       onClick={() => handleDelete(cue)}
                     />

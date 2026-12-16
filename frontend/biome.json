@@ -15,6 +15,7 @@
       "!**/test-results",
       "!**/coverage",
       "!**/e2e/vrt-snapshots",
+      "!**/lib/i18n/generated",
       "!app/globals.css"
     ]
   },

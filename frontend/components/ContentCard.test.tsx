@@ -1,10 +1,14 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { LanguageProvider } from "@/lib/i18n/LanguageContext";
 import { CONTENTS } from "@/mocks/fixtures";
 import ContentCard from "./ContentCard";
 
 describe("ContentCard", () => {
+  afterEach(() => {
+    localStorage.clear();
+  });
+
   it("renders content card information", () => {
     render(
       <LanguageProvider>
@@ -13,6 +17,18 @@ describe("ContentCard", () => {
     );
 
     expect(screen.getByText(CONTENTS[0].title)).toBeDefined();
+    expect(screen.getByText("Video")).toBeDefined();
+  });
+
+  it("translates content type badge label when Japanese is selected", () => {
+    localStorage.setItem("pechka_lang", "ja");
+    render(
+      <LanguageProvider>
+        <ContentCard content={{ ...CONTENTS[0], content_type: "document" }} />
+      </LanguageProvider>,
+    );
+
+    expect(screen.getByText("ドキュメント")).toBeDefined();
   });
 
   it("normalizes thumbnail url when thumbnail_key has thumbnails/ prefix", () => {
